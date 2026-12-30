@@ -62,7 +62,7 @@ function card(i:Item){
 function review(){
  const qs=open()
  return heading('Review findings','Check each phrase against the source before approving.',btn('page:3','Preview brief','file-text','outline')+btn('page:2','Decision ledger','','primary','arrow-right'))+
- `<div class="workspace"><div class="side"><section class="paper pad"><div class="row"><h2>Original request</h2>${btn('page:0','Edit','pen-line','small ghost')}</div>
+ `<div class="workspace"><div class="side"><section class="paper pad sourcebox"><div class="row"><h2>Original request</h2>${btn('page:0','Edit','pen-line','small ghost')}</div>
  <div id="source" tabindex="0">${original()}</div><small>Select text to link it to a new finding.</small>${btn('add','Add finding','plus','outline full')}</section>
  <section class="paper pad"><div class="row"><h2>Client questions</h2>${btn('copyQ','Copy','copy','small ghost','',!qs.length)}</div><ol class="questions">${qs.map((i,j)=>`<li>${e(i.question)}<div class="actions">${btn('resolve:'+i.id,'Record reply','','small ghost')}${j?btn('up:'+i.id,'Move up','arrow-up','small ghost'):''}</div></li>`).join('')||'<p>No open questions.</p>'}</ol></section></div>
  <section class="results"><div class="row"><h2>Findings (${items.length})</h2><select id="filter" aria-label="Filter findings">${['All',...states].map(f=>`<option ${filter===f?'selected':''} value="${f}">${f==='All'?'All findings':f+' ('+items.filter(i=>i.state===f).length+')'}</option>`).join('')}</select></div>
@@ -104,7 +104,7 @@ function reset(){
 function load(manual:boolean){
  if(!raw.trim())return
  if(started&&source===raw&&!manual)return draw(1,true)
- const run=()=>{source=raw;items=manual?[]:analyse(raw);serial=items.length;active=0;filter='All';d=empty();started=true;draw(1,true)}
+ const run=()=>{if(started){title='Project brief';notes=''} source=raw;items=manual?[]:analyse(raw);serial=items.length;active=0;filter='All';d=empty();started=true;draw(1,true)}
  if(started)modal('Replace this review?','<p>The new review will clear the existing findings, approvals and ledger. Download the current brief first if you need a copy.</p>','Replace review',run,true)
  else run()
 }
@@ -189,7 +189,7 @@ document.addEventListener('click',async ev=>{
  switch(key){
  case 'help':help();break
  case 'reset':if(raw||started)modal('Start a new review?','<p>The current request, answers and edits will be cleared from this tab.</p>','Start over',reset,true);else $('#raw').focus();break
- case 'accept':{const fn=callback;if($('#state')){fn();break}dialog.close();fn();break}
+ case 'accept':{const fn=callback;if($('#state')&&dialog.open){fn();break}dialog.close();fn();break}
  case 'close':dialog.close();break
  case 'sample':{const run=()=>setInput(examples[id][2]);if(raw.trim()&&!examples.some(a=>a[2]===raw))modal('Replace editor text?','<p>The sample will replace the text in the input.</p>','Load sample',run);else run();break}
  case 'paste':try{const txt=await navigator.clipboard.readText();if(!txt.trim())return toast('Clipboard is empty');if(raw.trim())modal('Replace editor text?','<p>Replace this text with your clipboard contents?</p>','Paste',()=>setInput(txt));else setInput(txt)}catch{$('#raw').focus();toast('Use Ctrl+V or your device’s Paste command in the editor.')}break
@@ -211,6 +211,10 @@ document.addEventListener('click',async ev=>{
  case 'copy':await copy(output());break
  case 'download':{const u=URL.createObjectURL(new Blob([output()],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='BriefReady.txt';a.click();window.setTimeout(()=>URL.revokeObjectURL(u),3000);break}
  }
+})
+document.addEventListener('paste',ev=>{
+ if(ev.target===$('#raw')&&raw.length+ (ev.clipboardData?.getData('text/plain')||'').length-($<HTMLTextAreaElement>('#raw').selectionEnd-$<HTMLTextAreaElement>('#raw').selectionStart)>10000){
+ ev.preventDefault();toast('This paste exceeds 10,000 characters. Split the request first.')}
 })
 window.addEventListener('beforeunload',evt=>{if(started||raw.trim()){evt.preventDefault();evt.returnValue=true}})
 draw()
