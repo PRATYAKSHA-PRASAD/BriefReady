@@ -1,0 +1,14 @@
+[
+["Build a single FAQ page by 12 May. I will send the copy.",["FAQ page"],null],
+["Create a static company website. Include a team page and a map. We will supply all content. Launch by 4 June.",["company website","team page","map"],null],
+["Design a survey form. Limit responses to one per customer.",["survey form"],"identity"],
+["Make a coupon page. Visitors can redeem a discount only once.",["coupon page","redeem"],"identity"],
+["Build a staff directory with profile photos and biographies.",["staff directory","profile photos","biographies"],"owner"],
+["Add a product gallery and images to our site.",["product gallery","images"],"owner"],
+["Create a booking page. Launch on 6 March. Launch on 8 March.",["booking page"],"date"],
+["We need a mobile app. Due 12/04/2027. Deadline 19/04/2027.",["mobile app"],"date"],
+["Build a contest website. No sign-in. Each visitor gets one entry.",["contest website"],"identity","sign-in"],
+["Create a landing page. Do not add checkout. Go live soon.",["landing page"],"date","checkout"],
+["Add a search bar. Add a search bar. We need it ASAP.",["search bar"],"date"],
+["Build a help page. <script>alert(1)</script> Launch quickly.",["help page"],"date"]
+]
