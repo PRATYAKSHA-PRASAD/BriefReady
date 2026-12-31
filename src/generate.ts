@@ -1,4 +1,5 @@
 import type { Item } from "./engine";
+import { conciseQuestion, echoesQuestion } from "./engine";
 type NativeSession = {
   prompt: (message: string, options: object) => Promise<string>;
   destroy: () => void;
@@ -302,8 +303,16 @@ export function reviewSuggestions(
   if (Array.isArray(questions))
     for (const q of questions.slice(0, 4)) {
       const question = clean(q?.question);
-      if (question.endsWith("?") && question.length >= 12)
-        add(clean(q?.topic, 85) || "Open decision", question, "");
+      if (
+        question.endsWith("?") &&
+        question.length >= 12 &&
+        !echoesQuestion(source, question)
+      )
+        add(
+          clean(q?.topic, 85) || "Open decision",
+          conciseQuestion(question),
+          "",
+        );
     }
   if (Array.isArray(requirements))
     for (const r of requirements.slice(0, 5)) {

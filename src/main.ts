@@ -55,6 +55,14 @@ import {
 } from "lucide";
 import {
   followUps,
+  uncovered,
+  contextOnly,
+  echoesQuestion,
+  conciseQuestion,
+  scopeChecks,
+  clientMessage,
+  mixedLanguage,
+  relevantTopic,
   examples,
   analyse,
   states,
@@ -68,7 +76,7 @@ import {
 } from "./engine";
 import { illustration, logo } from "./art";
 import "./style.css";
-import { suggestion, uncovered } from "./guidance";
+import { suggestion } from "./guidance";
 const icons = {
   ArrowRight,
   ArrowLeft,
@@ -237,22 +245,35 @@ function original() {
 }
 function card(i: Item) {
   const ok = i.approved || linked(d, i);
-  return `<article id="card${i.id}" class="finding ${i.id === active ? "selected" : ""}"><div class="row"><div class="kind">${badge(i.state)}${i.state === "Confirmed" ? `<small>${i.category === "Owner" ? "Responsibility" : i.category === "Deadline" ? "Date" : "Deliverable"}</small>` : ""}</div><div class="actions">${ok ? '<small class="ok">Approved</small>' : ""}${btn("edit:" + i.id, "Edit", "pen-line", "ghost small")}</div></div>
+  return `<article id="card${i.id}" class="finding ${i.id === active ? "selected" : ""}"><div class="row"><div class="kind">${badge(i.state)}${i.state === "Confirmed" ? `<small>${i.category === "Owner" ? "Responsibility" : i.category === "Deadline" ? "Date" : e(i.category)}</small>` : ""}</div><div class="actions">${ok ? '<small class="ok">Approved</small>' : ""}${btn("edit:" + i.id, "Edit", "pen-line", "ghost small")}</div></div>
  ${i.disputed ? "<small>Conflicting wording. Withheld from exclusions.</small>" : ""}<h3>${e(i.text)}</h3>${i.generated ? "<small>AI draft · Check the wording</small>" : ""}${i.category === "checkPrompt" ? "<small>Selected from request-based prompts</small>" : ""}${i.category === "semantic" ? "<small>Selected from local AI suggestions</small>" : ""}${i.quote ? btn("quote:" + i.id, e(i.quote), "quote", "quote") : "<small>No source phrase</small>"}
  ${i.question ? `<p>${e(i.question)}</p>` : ""}
  ${i.state === "Excluded" ? "" : `<div class="end">${i.state === "Confirmed" ? btn("approve:" + i.id, ok ? "Undo approval" : "Approve", ok ? "undo-2" : "check", ok ? "ghost small" : "outline small") : btn("resolve:" + i.id, d.id === i.id ? "Open decision" : "Compare readings", "git-branch", "outline small")}</div>`}</article>`;
 }
 function review() {
   const qs = open();
-  const missing = uncovered(source, items);
+  const checks = scopeChecks(source, items);
+  const scoping = checks.length
+    ? `<section class="paper pad"><h2>Other details to check</h2><p>Add a question only if you still need the answer.</p>${checks.map((c, n) => `<div class="quick"><span>${e(c.question)}</span>${btn("scope:" + n, "Add", "plus", "small outline")}</div>`).join("")}</section>`
+    : "";
+  const passages = uncovered(source, items).map((g, index) => ({
+    ...g,
+    index,
+  }));
+  const context = passages.filter((g) => contextOnly(g.quote));
+  const missing = passages.filter((g) => !contextOnly(g.quote));
   const approved = items.filter((i) => i.approved || linked(d, i)).length;
   const progress = `<div class="progress" aria-label="Findings summary">${states.map((st) => `<button data-action="show:${st}" aria-pressed="${filter === st}" class="badge ${st}">${ic(stateIcons[states.indexOf(st)])}${items.filter((i) => i.state === st).length} ${st}</button>`).join("")}${qs.length ? btn("jumpQuestions", qs.length + " client question" + (qs.length === 1 ? "" : "s"), "arrow-down", "outline small") : ""}<span>${approved} approved for export</span></div>`;
-  const unmarked = missing.length
-    ? `<details class="unmarked"><summary>${missing.length} unmarked passage${missing.length === 1 ? "" : "s"} to check</summary><p>These words have no linked finding. Choose a passage to add one if needed.</p>${missing
-        .slice(0, 30)
-        .map((g, n) => btn("gap:" + n, e(g.quote), "plus", "quote"))
-        .join("")}</details>`
-    : "";
+  const unmarked =
+    (context.length
+      ? `<section class="unmarked"><h3>Context</h3>${context.map((g) => btn("gap:" + g.index, e(g.quote), "plus", "quote")).join("")}</section>`
+      : "") +
+    (missing.length
+      ? `<details class="unmarked" open><summary>Needs review - ${missing.length} unmarked passage${missing.length === 1 ? "" : "s"} to check</summary><p>These words have no linked finding. Choose a passage to add one if needed.</p>${missing
+
+          .map((g) => btn("gap:" + g.index, e(g.quote), "plus", "quote"))
+          .join("")}</details>`
+      : "");
   return (
     heading(
       "Review findings",
@@ -260,13 +281,16 @@ function review() {
       btn("page:3", "Preview brief", "file-text", "outline") +
         btn("page:2", "Decision ledger", "", "primary", "arrow-right"),
     ) +
+    (mixedLanguage(source)
+      ? '<div class="hint" role="alert">Mixed language detected. English rules may miss or misread details. Check each quote, edit findings or switch to manual review.</div>'
+      : "") +
     progress +
     (location.protocol === "file:"
       ? ""
       : `<div class="localAI"><div><strong>On-device AI review</strong><small>Generate questions and extract tasks from the full request, or look for related examples.</small></div><div class="actions wrap">${btn("generate:review", "Generate drafts", "lightbulb", "primary small")}${btn("ai", "Find more questions", "", "outline small")}</div></div>`) +
     `<div class="workspace reviewing"><div class="side"><section class="paper pad sourcebox"><div class="row"><h2>Original request</h2>${btn("page:0", "Edit", "pen-line", "small ghost")}</div>
  <div id="source" tabindex="0">${original()}</div>${unmarked}<small>Select text to link it to a new finding.</small>${btn("add", "Add finding", "plus", "outline full")}</section>
- <section class="paper pad askbox"><div class="row"><h2>Client questions</h2>${btn("copyQ", "Copy", "copy", "small ghost", "", !qs.length)}</div><ol class="questions">${qs.map((i, j) => `<li>${e(i.question)}<div class="actions">${btn("resolve:" + i.id, "Record reply", "", "small ghost")}${j ? btn("up:" + i.id, "Move up", "arrow-up", "small ghost") : ""}</div></li>`).join("") || "<p>No open questions detected. Check the main steps and edge cases. Use Add finding to record anything missing.</p>"}</ol></section></div>
+ <section class="paper pad askbox"><div class="row"><h2>Client questions</h2>${btn("copyQ", "Copy", "copy", "small ghost", "", !qs.length)}</div><ol class="questions">${qs.map((i, j) => `<li>${e(i.question)}<div class="actions">${btn("resolve:" + i.id, "Record reply", "", "small ghost")}${j ? btn("up:" + i.id, "Move up", "arrow-up", "small ghost") : ""}</div></li>`).join("") || "<p>No open questions detected. Check the main steps and edge cases. Use Add finding to record anything missing.</p>"}</ol></section>${scoping}</div>
  <section class="results"><div class="row"><h2>Findings (${items.length})</h2><select id="filter" aria-label="Filter findings">${["All", ...states].map((f) => `<option ${filter === f ? "selected" : ""} value="${f}">${f === "All" ? "All findings" : f + " (" + items.filter((i) => i.state === f).length + ")"}</option>`).join("")}</select></div>
  ${
    items
@@ -353,7 +377,7 @@ function finalView() {
       btn("copy", "Copy brief", "copy", "outline") +
         btn("download", "Download .txt", "download", "primary"),
     ) +
-    `<div class="workspace"><div class="side"><section class="paper pad form"><h2>Brief details</h2>${field("Project name", "title", title)}${field("Overview / notes", "notes", notes, "Add context for your client", true)}</section>${reviewList}<p>Save a copy before closing this tab. Drafts are held in memory.</p></div><section class="paper pad"><div class="row"><h2>Export preview</h2>${btn("print", "Print / PDF", "file-text", "outline small")}</div><pre id="preview">${e(output())}</pre></section></div>`
+    `<div class="workspace"><div class="side"><section class="paper pad form"><h2>Brief details</h2>${field("Project name", "title", title)}${field("Overview / notes", "notes", notes, "Add context for your client", true)}</section>${reviewList}<p>Save a copy before closing this tab. Drafts are held in memory.</p></div><section class="paper pad"><div class="row"><h2>Internal brief</h2>${btn("print", "Print / PDF", "file-text", "outline small")}</div><details class="unmarked"><summary>Client message · up to 5 priority questions</summary><div id="message">${e(clientMessage(items, d))}</div>${btn("copyMessage", "Copy client message", "copy", "outline small")}</details><pre id="preview">${e(output())}</pre></section></div>`
   );
 }
 
@@ -436,14 +460,17 @@ function aiReview() {
             model.onerror = null;
           }
           const matches: Match[] = [
-            ...data.results,
+            ...data.results.filter((r: Match) => relevantTopic(r.title, input)),
             ...followUps(items),
-          ].filter(
-            (r: Match) =>
-              !items.some(
-                (i) => i.question === r.question || i.text === r.title,
-              ),
-          );
+          ]
+            .map((r) => ({ ...r, question: conciseQuestion(r.question) }))
+            .filter(
+              (r: Match) =>
+                !echoesQuestion(source, r.question) &&
+                !items.some(
+                  (i) => i.question === r.question || i.text === r.title,
+                ),
+            );
           matches.splice(4);
           if (!matches.length) {
             modal(
@@ -786,7 +813,7 @@ function edit(id: number, gap?: { start: number; quote: string }) {
   modal(
     old ? "Edit finding" : "Add finding",
     `<div class="form"><label>Classification<select id="state">${states.map((k) => `<option ${k === st ? "selected" : ""}>${k}</option>`).join("")}</select></label>
- <label id="kindWrap">Export section<select id="kind">${["Deliverable", "Owner", "Deadline"].map((k) => `<option value="${k}" ${old?.category === k ? "selected" : ""}>${k === "Owner" ? "Responsibility" : k}</option>`).join("")}</select></label>
+ <label id="kindWrap">Export section<select id="kind">${["Deliverable", "Owner", "Deadline", "Budget", "Timeline"].map((k) => `<option value="${k}" ${old?.category === k ? "selected" : ""}>${k === "Owner" ? "Responsibility" : k}</option>`).join("")}</select></label>
  ${field("Description", "desc", old?.text ?? selected, "Describe this item", true)}
  ${field("Exact source phrase", "phrase", old?.quote ?? selected, "Copy the exact words from the request", true)}
  <label id="occ" hidden>Occurrence<select id="position"></select></label>
@@ -804,13 +831,16 @@ function edit(id: number, gap?: { start: number; quote: string }) {
       const question = ["Unclear", "Missing"].includes(state)
         ? val("ask").trim()
         : "";
-      const error = !text
-        ? "Enter a description."
-        : state !== "Missing" && (!quote.trim() || start < 0)
-          ? "Use an exact phrase from the original request."
-          : (state === "Unclear" || state === "Missing") && !question
-            ? "Enter a question for the client."
-            : "";
+      const error =
+        question && echoesQuestion(source, question)
+          ? "Ask a follow-up instead of repeating the client’s question."
+          : !text
+            ? "Enter a description."
+            : state !== "Missing" && (!quote.trim() || start < 0)
+              ? "Use an exact phrase from the original request."
+              : (state === "Unclear" || state === "Missing") && !question
+                ? "Enter a question for the client."
+                : "";
       if (error) {
         $("#err").textContent = error;
         return;
@@ -819,7 +849,7 @@ function edit(id: number, gap?: { start: number; quote: string }) {
         id: id || ++serial,
         text,
         state,
-        question,
+        question: conciseQuestion(question),
         quote,
         start,
         rank: old?.rank ?? 3,
@@ -1110,6 +1140,24 @@ document.addEventListener("click", async (ev) => {
     case "resolve":
       choose(id);
       break;
+    case "scope": {
+      const check = scopeChecks(source, items)[id];
+      if (check) {
+        items.push({
+          ...check,
+          id: ++serial,
+          state: "Missing",
+          quote: "",
+          start: -1,
+          rank: 6,
+          approved: false,
+          manual: true,
+        });
+        draw();
+        toast("Added to client questions");
+      }
+      break;
+    }
     case "copyQ":
       await copy(
         open()
@@ -1159,6 +1207,9 @@ document.addEventListener("click", async (ev) => {
       break;
     case "unapprove":
       invalidate();
+      break;
+    case "copyMessage":
+      await copy(clientMessage(items, d));
       break;
     case "copy":
       await copy(output());

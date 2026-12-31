@@ -454,10 +454,11 @@ test.each([
     ).toEqual([...topics].sort());
   },
 );
-test("retain the client's question without adding another question mark", () => {
-  expect(
-    questions(analyse("What happens if the item breaks?"))[0].question,
-  ).toBe("What happens if the item breaks?");
+test("keep the client's original question as evidence for the follow-up", () => {
+  const s = "What happens if the item breaks?";
+  const row = questions(analyse(s))[0];
+  expect(row.quote).toBe(s);
+  expect(row.question).toMatch(/If the item breaks, what result/);
 });
 test("read-only offline access does not imply uploads", () => {
   expect(
@@ -470,4 +471,255 @@ test("a booking restriction is included but an excluded feature stays excluded",
     "Never double-book a desk",
   );
   expect(rows.find((r) => r.category === "exclusion")?.text).toBe("No login");
+});
+
+const cases = [
+  "Members should be able to pause membership. Trainers mark attendance. Admin sees who hasn't paid.",
+  "The app must not store any personal data. Save each customer's phone number for reminders.",
+  "Budget is $500. Timeline 2 weeks. Need an inventory tracker for my shop.",
+  "Hi team, hope you're doing well. As discussed, we'd love to get started. Thanks, Rahul",
+  "Hey! can u make something for my bakery, ppl should order cakes online and pick a date. need it before diwali, budget is around 20k",
+  "Please redesign our existing website to look like Apple's. Keep the content same.",
+  "Fix the bug where checkout charges twice.",
+  "Make a wedding wishlist app where the couple adds gifts and guests can contribute",
+  "Users upload resumes and recruiters shortlist them.",
+];
+const tasksOf = (s: string) =>
+  analyse(s).filter(
+    (i) => i.state === "Confirmed" && i.category === "Deliverable",
+  );
+test("capture all member, trainer and admin actions", () =>
+  expect(tasksOf(cases[0])).toHaveLength(3));
+test("surface personal data conflict and quote both sides", () => {
+  const rows = analyse(cases[1]);
+  expect(
+    rows.some(
+      (i) => i.category === "conflict" && i.quote.includes("phone number"),
+    ),
+  ).toBe(true);
+  expect(
+    rows.some((i) => i.disputed && i.quote.includes("personal data")),
+  ).toBe(true);
+  expect(tasksOf(cases[1])).toHaveLength(0);
+});
+test("separate cost and duration from the work", () => {
+  expect(analyse(cases[2]).map((i) => i.category)).toEqual(
+    expect.arrayContaining(["Budget", "Timeline", "Deliverable"]),
+  );
+});
+test("small talk is not work", () => expect(tasksOf(cases[3])).toHaveLength(0));
+test("informal budget and holiday deadline", () => {
+  const rows = analyse(cases[4]);
+  expect(
+    rows.some((i) => i.category === "Budget" && i.quote.includes("20k")),
+  ).toBe(true);
+  expect(
+    questions(rows).some(
+      (i) => i.category === "date" && /diwali/i.test(i.question),
+    ),
+  ).toBe(true);
+  expect(tasksOf(cases[4]).some((i) => /diwali|20k/i.test(i.text))).toBe(false);
+});
+test("existing copy needs no supplier", () => {
+  expect(has(cases[5], "owner")).toBe(false);
+  expect(tasksOf(cases[5]).some((i) => /keep the content/i.test(i.text))).toBe(
+    true,
+  );
+});
+test("repairing checkout is not a checkout design choice", () => {
+  expect(has(cases[6], "payment")).toBe(false);
+  expect(has(cases[6], "reproduce")).toBe(true);
+});
+test.each(cases.slice(7))(
+  "separate roles with ordinary present tense - %s",
+  (s) => {
+    const rows = tasksOf(s);
+    expect(rows).toHaveLength(2);
+    expect(rows.every((i) => valid(i, s) && i.quote !== s)).toBe(true);
+  },
+);
+
+import {
+  uncovered,
+  clientMessage,
+  scopeChecks,
+  mixedLanguage,
+  relevantTopic,
+} from "../src/engine";
+test("unclassified passages survive export and ignore greetings", () => {
+  const s = "Hi team! Build a portal. The blue parrot. QR. Thanks, Sam";
+  const rows = analyse(s);
+  const gaps = uncovered(s, rows);
+  expect(gaps.map((g) => g.quote)).toEqual(["The blue parrot", "QR"]);
+  expect(brief("", s, rows, blank, "")).toContain(
+    "NEEDS REVIEW\n- The blue parrot\n- QR",
+  );
+  expect(uncovered(cases[3], analyse(cases[3]))).toEqual([]);
+});
+test("manual review preserves every unclassified sentence including repeats", () => {
+  const s = "Odd detail. ".repeat(40);
+  const gaps = uncovered(s, []);
+  expect(gaps).toHaveLength(40);
+  expect(new Set(gaps.map((g) => g.start)).size).toBe(40);
+});
+test("no duplicate project questions when details are stated", () => {
+  const s =
+    "Build a portal for students. Budget $800. Within 4 weeks. Principal signs off.";
+  expect(scopeChecks(s, analyse(s))).toEqual([]);
+  expect(
+    scopeChecks(cases[4], analyse(cases[4])).map((q) => q.category),
+  ).toEqual(["askSignoff"]);
+  expect(scopeChecks("Build a portal", analyse("Build a portal"))).toHaveLength(
+    4,
+  );
+});
+test("approved constraints stay out of feature checklist", () => {
+  const rows = analyse(cases[2]);
+  rows.forEach((r) => (r.approved = true));
+  const out = brief("", cases[2], rows, blank, "");
+  expect(out).toContain(
+    "PROJECT DETAILS\n- Budget is $500\n- Timeline 2 weeks",
+  );
+  expect(out).not.toMatch(/\[ \] (Budget|Timeline)/);
+});
+test("client text omits internal notes and raw category names", () => {
+  const rows = analyse(examples[0][2]);
+  const msg = clientMessage(rows, blank);
+  expect(msg).toContain("Two friends");
+  expect(msg).not.toMatch(
+    /None|Design direction|awaiting review|CHECKLIST|SOURCE NOTES/,
+  );
+  expect(brief("Title", "", [], blank, "")).toBe("Title");
+});
+test("warn on mixed Hindi and English", () => {
+  expect(
+    mixedLanguage(
+      "Bhai ek website chahiye for my coaching class with fees and test results",
+    ),
+  ).toBe(true);
+  expect(mixedLanguage("Please build a site for my class")).toBe(false);
+});
+test("avoid unrelated verticals on weak library matches", () => {
+  expect(
+    relevantTopic(
+      "Clinical access",
+      "Members reserve equipment. Staff inspect returns.",
+    ),
+  ).toBe(false);
+  expect(relevantTopic("Clinical access", "Clinic for patients")).toBe(true);
+  expect(relevantTopic("Entry verification", "Rehearsal room matching")).toBe(
+    false,
+  );
+});
+test("mixed-language wording stays visible for human classification", () => {
+  const s = "Mujhe ek app chahiye for my office";
+  const rows = analyse(s);
+  expect(tasksOf(s)).toHaveLength(0);
+  expect(uncovered(s, rows)[0].quote).toBe(s);
+});
+test("explicit delivery date suppresses a second urgency question", () => {
+  const s = "Build a dashboard ASAP. Deliver by 12 May.";
+  expect(has(s, "Deadline")).toBe(true);
+  expect(has(s, "date")).toBe(false);
+});
+
+test("printed books are not a reservation", () => {
+  const rows = analyse("Sellers list used books");
+  expect(rows.map((i) => i.category)).not.toContain("availability");
+  expect(rows.some((i) => i.category === "Deliverable")).toBe(true);
+});
+test("rent reminders concern notices rather than an exchange", () => {
+  const rows = analyse("Rent reminders on the 5th");
+  expect(rows.map((i) => i.category)).not.toContain("exchange");
+  expect(rows.map((i) => i.category)).toContain("notify");
+});
+test("polite requests describe deliverables", () => {
+  const s = "Can you do a logo?";
+  expect(tasksOf(s).map((i) => i.text)).toEqual(["Create a logo"]);
+  expect(clientMessage(analyse(s), blank)).not.toContain(s);
+});
+test.each(["What happens if the item breaks?", "Could we include a feed?"])(
+  "do not echo a client question %s",
+  (s) => {
+    const rows = analyse(s);
+    expect(clientMessage(rows, blank)).not.toContain(s);
+    expect(questions(rows).some((i) => i.question.includes(s))).toBe(false);
+  },
+);
+test("recognise standalone spending ceiling", () =>
+  expect(has("Under 40k", "Budget")).toBe(true));
+test("recognise month boundary deadline", () =>
+  expect(has("by end of March", "Deadline")).toBe(true));
+test.each([
+  [
+    "Receptionists confirm appointments, dentists write notes and patients get an SMS",
+    3,
+  ],
+  ["Tenants raise complaints, the warden closes them", 2],
+] as const)("separate coordinated roles %s", (s, n) => {
+  const rows = tasksOf(s);
+  expect(rows).toHaveLength(n);
+  expect(rows.every((r) => valid(r, s) && r.quote !== s)).toBe(true);
+});
+test("a description of current performance stays as context", () => {
+  const s = "The dashboard is slow";
+  expect(tasksOf(s)).toHaveLength(0);
+  expect(brief("", s, analyse(s), blank, "")).toContain(s);
+});
+test("client prompts avoid quoting long descriptions", () => {
+  const s =
+    "Maybe add a feature to let all of the staff in each branch manage the weekend shift rotation for next month";
+  const rows = analyse(s);
+  expect(clientMessage(rows, blank)).not.toContain(s);
+  expect(
+    rows.every(
+      (i) =>
+        ![...i.question.matchAll(/“([^”]+)”/g)].some((m) => m[1].length > 48),
+    ),
+  ).toBe(true);
+});
+
+test("model suggestions cannot repeat incoming questions", () => {
+  const q = "How soon can you finish this?";
+  expect(
+    reviewSuggestions({ questions: [{ question: q }] }, q, []),
+  ).toHaveLength(0);
+});
+test("library suggestions respect the sense of books and rent", () => {
+  expect(relevantTopic("Rental period", "Monthly rent reminders")).toBe(false);
+  expect(relevantTopic("Rescheduling", "Customers sell used books")).toBe(
+    false,
+  );
+});
+test("recognise a ceiling and a relative date attached to work", () => {
+  const s = "Build a portal under 50k by the end of August";
+  const items = analyse(s);
+  expect(
+    items
+      .filter((i) => i.state === "Confirmed")
+      .map((i) => i.category)
+      .sort(),
+  ).toEqual(["Budget", "Deadline", "Deliverable"]);
+  expect(items.every((i) => !i.quote || valid(i, s))).toBe(true);
+  expect(tasksOf(s)[0].text).toBe("Build a portal");
+});
+
+test("creating a design does not require the client to supply that design", () => {
+  expect(has("Can you do a logo?", "owner")).toBe(false);
+  expect(has("Can you make a poster and a logo?", "owner")).toBe(false);
+});
+test("a dated reminder asks for recipients and channel without asking again for timing", () => {
+  const qs = questions(analyse("Rent reminders on the 5th"));
+  expect(qs[0].question).not.toMatch(/event triggers/i);
+  expect(qs[0].question).toMatch(/who/i);
+});
+test("an explicit request for speed improvements remains actionable", () => {
+  const s = "The current portal is painfully slow. Please speed it up.";
+  expect(tasksOf(s).map((i) => i.text)).toEqual(["Please speed it up"]);
+});
+test("keep genuine reservations and rentals", () => {
+  expect(has("Members can book a practice room.", "availability")).toBe(true);
+  expect(has("Build a portal where users rent equipment.", "exchange")).toBe(
+    true,
+  );
 });

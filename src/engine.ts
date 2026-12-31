@@ -320,8 +320,7 @@ export function followUps(items: Item[]) {
       words.split(/\s+/).length < 10)
   )
     return prompts;
-  const trim = (t: string) =>
-    t.length > 84 ? t.slice(0, 81).replace(/\s+\S*$/, "") + "…" : t;
+  const trim = shortTopic;
   const first = trim(actionable[0].text),
     last = trim(actionable[actionable.length - 1].text);
   if (actionable.length > 1)
@@ -353,6 +352,104 @@ export function followUps(items: Item[]) {
   return prompts;
 }
 
+function social(s: string) {
+  return (
+    /^(?:(?:hi|hello|hey|dear|good (?:morning|afternoon|evening))(?:\s+[\w'-]+)?(?:,\s*hope (?:you|all).{0,14}(?:well|good|fine))?|(?:many )?thanks?(?: you)?(?:[ ,]+[\w'-]+){0,2}|(?:kind |best )?regards(?:,? [\w'-]+)?|(?:as discussed,?\s*)?(?:we|i)(?:['’]d| would) (?:love|like) to (?:get started|start|begin)|hope (?:you|all).{0,14}(?:well|fine|good))$/i.test(
+      s.trim(),
+    ) && !/\b(?:build|add|create|make|need|want|include|please)\b/i.test(s)
+  );
+}
+const keepAssets =
+  /\b(?:keep|retain|reuse|preserve|leave|use (?:the )?(?:same|current|old))\b.{0,45}\b(?:copy|content|text|images?|photos?|logos?|graphics|videos?|articles?)\b/i;
+const workVerb =
+  /\b(?:redesign|speed (?:it |things )?up|optimi[sz]e|improve|fix|debug|repair|saves?|stores?|retain|collects?|marks?|sees?|views?|adds?|shortlists?|uploads?|downloads?|approves?|submits?|recruits?|edits?|lists?|manages?|schedules?|assigns?|requests?|checks?|reviews?|tracks?|updates?|receives?|selects?|orders?|picks?|pauses?|books?|contributes?|creates?|records?)\b/i;
+const duration =
+  /\b(?:(?:timeline|turnaround|delivery|deadline|duration|within|in)\s*(?:is|of|:|=)?\s*(?:about |around )?(?:\d+|one|two|three|four|six|eight)\s*[- ]?(?:business |working )?(?:hours?|days?|weeks?|months?))\b/i;
+const budget =
+  /\b(?:budget|spending limit|cost ceiling|can spend|can pay|price limit|maximum spend)\b\s*(?:(?:of|is|around|about|roughly|under|up to|max|maximum|approximately|at most|:|=)\s*)*(?:[$€₹£]|INR|USD|EUR|Rs\.?)?\s*[\d,]+(?:\.\d+)?\s*(?:k|lakhs?|crores?|thousand|million|rupees|dollars|INR|USD|EUR)?\b|(?:[$€₹£]|INR |USD )\s*[\d,]+(?:\.\d+)?[kK]?\s+(?:budget|limit|maximum|cap)\b/i;
+const ceiling =
+  /\b(?:under|below|up to|less than|no more than|at most|capped at)\s+(?:(?:[$£€₹]|USD|INR|EUR|GBP|Rs\.?)\s*[\d,]+(?:\.\d+)?|[\d,]+(?:\.\d+)?\s*(?:k|lakhs?|crores?|thousand|million|rupees|dollars|INR|USD|EUR))\b(?!\s*(?:users?|records?|items?|rows?|requests?|visitors?|downloads?|views?|units?|pixels?|bytes?|subscribers?|orders?)\b)/i;
+const monthBoundary =
+  /\b(?:by|before|until|due|deadline[: ]+|target[: ]+)?\s*(?:the )?(?:end|start|beginning|middle) of (?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+\d{4})?\b(?=[,\s]*$)/i;
+// "Books" as a verb normally has an object. A catalogue of books does not.
+const reservation =
+  /\b(?:reserv(?:es?|ations?|ing)|bookings?|books?(?=\s+(?:a|an|the|their|our|my|your|his|her|one|two|\d+|(?:time )?slots?|rooms?|seats?|appointments?|tickets?|tables?|flights?|cabs?|rides?|trips?|visits?|sessions?|equipment|classes|venues?|spaces?|in advance)\b)|(?<=(?:can|to|must|should|let me) )book)\b/i;
+const financialRent =
+  /\b(?:rent(?:al)? (?:due|reminders?|payments?|notices?|alerts?|receipt[s]?|invoices?|arrears|collection|balance|amount|fees?|is due)|(?:remind\w*|notif\w*|pay\w*|collect\w*|due|overdue|monthly)\b.{0,28}\brent\b)/i;
+const roleAction =
+  /\b(?:confirms?|writes?|raises?|closes?|diagnoses?|appl(?:y|ies)|browses?|votes?|hides?|reviews?|requests?|gets?|submits?|records?|lists?|approves?|updates?|uploads?|shortlists?|checks?|assigns?|reports?|manages?|pays?|receives?|creates?|views?|reads?|selects?|tracks?|collects?|inspects?|counts?|reserves?|adds?|edits?|marks?|sees?|scans?|downloads?|schedules?|contributes?|rejects?|flags?|can|must|should)\b/i;
+const roleStart = new RegExp(
+  "^(?:(?:the|our|a|an) )?(?:[\\w'-]+ ){1,3}" + roleAction.source,
+  "i",
+);
+export function contextOnly(value: string) {
+  return (
+    /^(?:(?:the|a|an|our|my|this|current|existing|their|your)\s+){0,3}[\w'-]+(?: [\w'-]+){0,3}\s+(?:is|are|was|were|feels?|seems?|has been|have been)\s+(?:(?:too|very|really|quite|painfully|extremely|currently|often|sometimes|still)\s+)*(?:slow|sluggish|broken|unresponsive|confusing|unreliable|outdated|down|hard to use|not working|difficult to use|crashing)(?:\s+(?:on|during|at|for|when)\s+[^,]+)?$/i.test(
+      value,
+    ) &&
+    !/\b(?:build|make|fix|improve|repair|should|must|please|need|want|and)\b/i.test(
+      value,
+    )
+  );
+}
+function shortTopic(text: string) {
+  const words = text
+    .trim()
+    .replace(/[.?!]+$/, "")
+    .split(/\s+/);
+  if (words.length <= 7 && text.length <= 48) return text;
+  const phrase = words
+    .slice(0, 6)
+    .join(" ")
+    .slice(0, 45)
+    .replace(/\s+(?:the|a|an|to|with|and|of|for|in|that|is|on|by)$/i, "");
+  return phrase + "…";
+}
+export function conciseQuestion(value: string) {
+  return value.replace(
+    /“([^”]+)”|"([^"]+)"/g,
+    (_, a, b) => "“" + shortTopic(a || b) + "”",
+  );
+}
+export function echoesQuestion(source: string, question: string) {
+  const normalize = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+  const target = normalize(question);
+  return (
+    !!target &&
+    source.includes("?") &&
+    [...source.matchAll(/[^.!?;\n]+\?/g)].some((m) => {
+      const words = normalize(m[0]);
+      return (
+        target === words || (" " + target + " ").includes(" " + words + " ")
+      );
+    })
+  );
+}
+function clarifyIncoming(q: string) {
+  const condition = q.match(/\b(?:if|when)\s+(.+?)\?$/i);
+  if (condition)
+    return (
+      "If " +
+      shortTopic(condition[1]) +
+      ", what result would you expect and who should handle it?"
+    );
+  if (/\b(?:price|cost|quote|how much)\b/i.test(q))
+    return "Which items should the estimate cover?";
+  if (/\b(?:how soon|how long|when|time|deadline)\b/i.test(q))
+    return "Is there a fixed milestone we should plan around?";
+  const feature = q.match(
+    /^(?:could|can|should|would)\s+(?:we|users?|the app|it)\s+(?:also\s+)?(?:include|add|support|have|offer)\s+(.+?)\?$/i,
+  );
+  if (feature)
+    return (
+      "Is " + shortTopic(feature[1]) + " required for launch or could it wait?"
+    );
+  return "Which outcome would you prefer, and what would make it acceptable?";
+}
 export function analyse(raw: string) {
   const list: Item[] = [];
   const seen = new Set<string>();
@@ -369,6 +466,10 @@ export function analyse(raw: string) {
     question = "",
     rank = 3,
   ) {
+    if (question)
+      question = conciseQuestion(
+        echoesQuestion(raw, question) ? clarifyIncoming(question) : question,
+      );
     const key =
       question && state === "Unclear" && category !== "optional"
         ? question
@@ -450,9 +551,96 @@ export function analyse(raw: string) {
     for (const part of m[0].matchAll(
       /(?:(?!,\s*(?:no\b|but\b|do not|maybe|without|exclude)|\s+(?:but|without|with no|except|and no|and do not|and maybe|and optionally|and (?:maybe|we may|we might|no longer|we will provide|we will send)|and (?:launch|deliver|go live) by)\s).)+/gi,
     )) {
-      const q = part[0].replace(/^(?:[\s,•*\-]+|(?:but|and)\s+)+|[\s,]+$/g, "");
-      if (!q) continue;
-      const at = m.index! + part.index! + part[0].indexOf(q);
+      let q = part[0].replace(/^(?:[\s,•*\-]+|(?:but|and)\s+)+|[\s,]+$/g, "");
+      if (!q || social(q) || mixedLanguage(q)) continue;
+      let at = m.index! + part.index! + part[0].indexOf(q);
+      // Peel off project constraints at either end, preserving original offsets.
+      for (let pass = 0; pass < 3 && q; pass++) {
+        const boundary = monthBoundary.exec(q);
+        if (boundary) {
+          const label = boundary[0].trim();
+          const start = at + q.lastIndexOf(label);
+          add("Confirmed", label, label, start, "Deadline");
+          deadlines.push({ value: label, start });
+          q = q
+            .slice(0, boundary.index)
+            .replace(
+              /(?:,\s*|\s+)(?:and\s+)?(?:launch|deliver|go live|due)?\s*$/i,
+              "",
+            )
+            .trim();
+          continue;
+        }
+        const cost = budget.exec(q) ?? ceiling.exec(q),
+          span = duration.exec(q);
+        const hit = cost ?? span;
+        if (!hit || /^(?:no|never|maybe|do not)\b/i.test(q)) break;
+        const before = q
+          .slice(0, hit.index)
+          .replace(/(?:[,\s]+(?:and|with|for|a|our|my)){0,3}[,\s]*$/i, "")
+          .trim();
+        const after = q
+          .slice(hit.index + hit[0].length)
+          .replace(/^[\s,]*(?:and |for )?/i, "")
+          .trim();
+        if (
+          before &&
+          after &&
+          !/^(?:our|the|my|project|our project|we have a)$/i.test(before)
+        )
+          break;
+        const text = hit[0].trim();
+        add(
+          "Confirmed",
+          text,
+          text,
+          at + hit.index,
+          cost ? "Budget" : "Timeline",
+        );
+        const rest = after || before;
+        if (after) at += q.lastIndexOf(after);
+        q = rest;
+      }
+      if (!q || contextOnly(q)) continue;
+      const event = q.match(
+        /\b(?:before|ahead of|in time for|by)\s+(?:(?:the|our|next)\s+)?(?:[\w'-]+\s+){0,3}[\w'-]+$/i,
+      );
+      if (
+        event &&
+        ![...event[0].matchAll(dateToken)].length &&
+        !/\b(?:by (?:hand|email|phone|default|name|date|price|category|role|users?|route|size|location|staff)|before (?:checkout|payment|login|approval|submitting|saving|booking|each))\b/i.test(
+          event[0],
+        ) &&
+        (/\b(?:need (?:it|this)|due|deadline|launch|go live|deliver|ready|finish|complete|ship)\b/i.test(
+          q,
+        ) ||
+          /\b(?:holiday|festival|wedding|opening|conference|event|fair|expo|christmas|diwali|eid|new year)\b/i.test(
+            event[0],
+          ))
+      ) {
+        add(
+          "Unclear",
+          "Delivery date",
+          event[0],
+          at + event.index!,
+          "date",
+          "What calendar date and time should we use for “" + event[0] + "”?",
+          0,
+        );
+        q = q
+          .slice(0, event.index)
+          .replace(
+            /(?:,?\s+(?:and )?(?:launch|deliver|go live|finish|ready))?[\s,]*$/i,
+            "",
+          );
+        if (
+          !q ||
+          /^(?:we |i )?(?:need (?:it|this)|due|deadline|launch|go live|deliver|ready|finish|complete|ship)$/i.test(
+            q,
+          )
+        )
+          continue;
+      }
       // A prohibited outcome is a constraint on the product, not an excluded feature.
       if (
         /^(?:never|do not|don't|no|.+? must not)\s+(?:double[ -]?book(?:ing)?|overbook(?:ing)?|double[ -]?count(?:ing)?|allow duplicate (?:bookings|submissions|payments))\b/i.test(
@@ -463,7 +651,11 @@ export function analyse(raw: string) {
         add("Confirmed", q, q, at, "Deliverable");
         continue;
       }
+      const polite = q.match(
+        /^(?:please\s+)?(?:can|could|would|will)\s+(?:you|u|your team)\s+(?:please\s+)?(do|make|create|build|design|develop|deliver|provide|add|set up|implement|fix|support|prepare|redesign|produce|write|send|include)\s+(.+?)\?$/i,
+      );
       if (
+        !polite &&
         /^(?:what|when|where|why|who|how|which|should|can|do|does|is|are)\b.+\?$/i.test(
           q,
         )
@@ -474,7 +666,7 @@ export function analyse(raw: string) {
           q,
           at,
           "clientQuestion",
-          q,
+          clarifyIncoming(q),
           0,
         );
         continue;
@@ -488,6 +680,7 @@ export function analyse(raw: string) {
         continue;
       }
       if (
+        !polite &&
         /\b(maybe|possibly|might|may (?:need|want|also|add|include|consider|require|be|use)|perhaps|optionally|optional|if possible|nice.to.have|later|could we|consider)\b|\?$/i.test(
           q,
         )
@@ -498,7 +691,11 @@ export function analyse(raw: string) {
           q,
           at,
           "optional",
-          q.endsWith("?") ? q : "Should the first release include “" + q + "”?",
+          q.endsWith("?")
+            ? clarifyIncoming(q)
+            : "Should the first release include “" +
+                q.replace(/^(?:maybe|perhaps|optionally|possibly)\s+/i, "") +
+                "”?",
           1,
         );
         continue;
@@ -514,6 +711,12 @@ export function analyse(raw: string) {
         const name = word.toLowerCase();
         if (
           responsible ||
+          keepAssets.test(q) ||
+          (polite &&
+            /^(?:do|design|make|create|draw|produce)$/i.test(polite[1]) &&
+            /^(?:(?:a|an|the|new|our) )*(?:logo|poster|graphic|video|image|copy|illustration)\b/i.test(
+              polite[2],
+            )) ||
           (/^(?:photos?|images?|pictures?)$/i.test(name) &&
             /\b(?:photograph(?:s|ing)?\s+\w+|(?:take|capture|snap|upload)(?:s|ing)?\s+(?:their |the |a |some )?(?:photos?|images?|pictures?))\b/i.test(
               q,
@@ -530,7 +733,28 @@ export function analyse(raw: string) {
       const date = dates[0];
       for (const match of dates)
         deadlines.push({ value: match[0], start: at + match.index! });
+      const repair =
+        /\b(?:fix|debug|repair|bug|fails?|error|crashes?|malfunction)\b/i.test(
+          q,
+        );
+      if (
+        repair &&
+        !/\b(?:steps to reproduce|reproduce by|happens when)\b/i.test(q)
+      )
+        add(
+          "Missing",
+          "Reproduction steps",
+          "",
+          -1,
+          "reproduce",
+          "Which steps reproduce the problem, and what should happen instead?",
+          0,
+        );
       const work =
+        !!polite ||
+        roleStart.test(q) ||
+        workVerb.test(q) ||
+        keepAssets.test(q) ||
         /\b(?:reserves?|inspects?|photographs?|counts?|matches|allocates?|assigns?|borrows?|rents?|scans?|submits?|records?|returns? (?:a|the|their)|approves?|rejects?|flags?|checks? out)\b/i.test(
           q,
         ) ||
@@ -541,7 +765,15 @@ export function analyse(raw: string) {
         (responsible || work || date) &&
         !/\b(?:already have|already built|currently have)\b/i.test(q)
       ) {
-        const desc = q
+        const desc = (
+          polite
+            ? (polite[1].toLowerCase() === "do"
+                ? "Create"
+                : polite[1][0].toUpperCase() + polite[1].slice(1)) +
+              " " +
+              polite[2]
+            : q
+        )
           .replace(
             /\b(?:and\s+)?(?:go live|launch|deliver it|finish it|complete it)\s+(?:asap|soon|quickly)\b/gi,
             "",
@@ -632,14 +864,30 @@ export function analyse(raw: string) {
             !date &&
             !/\b(?:if|unless|either|not|only|or|except|before|after)\b/i.test(q)
           ) {
-            const clauses = q.split(
-              /\s+(?:and|while|then)\s+(?=(?:the )?[\w'-]+ (?:inspects?|counts?|approves?|rejects?|reviews?|checks?|records?|scans?|flags?|receives?|assigns?|submits?|reserves?)\b)/i,
-            );
+            const clauses: string[] = [];
+            let offset = 0;
+            for (const sep of q.matchAll(
+              /,\s*(?:(?:and|while|then)\s+)?|\s+(?:and|while|then)\s+/gi,
+            )) {
+              const next = sep.index! + sep[0].length;
+              if (
+                !roleStart.test(q.slice(next)) ||
+                /^(?:sync|send|show|add|save|make|create|edit|upload|download|export|include|display|collect|review|manage|update|delete|view|read|write|track|filter|list|record|mark|allow|select|choose|compare|store|count|log|print|generate|process|order|use|keep|submit|assign|change|return|share|schedule|notify|request|open|close|confirm|browse|search|receive|handle|validate|check|support|approve|reject|see|sign|book|pay|accept|match|find|set|verify|pick|flag|remove)\b/i.test(
+                  q.slice(next),
+                )
+              )
+                continue;
+              clauses.push(q.slice(offset, sep.index));
+              offset = next;
+            }
+            clauses.push(q.slice(offset));
             if (
               clauses.length > 1 &&
-              /\b(?:reserves?|photographs?|scans?|submits?|records?|uploads?|requests?|books?|checks? out)\b/i.test(
-                clauses[0],
-              )
+              (roleStart.test(clauses[0]) ||
+                workVerb.test(clauses[0]) ||
+                /\b(?:reserves?|photographs?|scans?|checks? out)\b/i.test(
+                  clauses[0],
+                ))
             ) {
               let pos = 0;
               for (const clause of clauses) {
@@ -667,6 +915,12 @@ export function analyse(raw: string) {
       for (const [re, kind, title, ask, priority] of cues) {
         const hit = re.exec(q);
         if (!hit) continue;
+        if (
+          kind === "date" &&
+          ([...raw.matchAll(dateToken)].length > 0 || duration.test(raw))
+        )
+          continue;
+        if (repair && (kind === "payment" || kind === "access")) continue;
         if (
           kind === "payment" &&
           /\b(stripe|paypal|razorpay|payment link)\b/i.test(raw)
@@ -720,6 +974,20 @@ export function analyse(raw: string) {
       ) ?? [];
     const conflicts = new Set<string>();
     for (const x of blocked) {
+      if (
+        /\b(?:personal (?:data|information|details)|pii|identifying information|private data)\b/i.test(
+          x.quote,
+        ) &&
+        /\b(?:store|save|collect|retain|keep|record|log|capture)s?\b/i.test(
+          item.text,
+        ) &&
+        /\b(?:phone|mobile|telephone|e-?mail|address|full name|first name|last name|date of birth|birthdate|personal (?:data|information)|passport|contact details|location history)\b/i.test(
+          item.text,
+        )
+      ) {
+        x.disputed = true;
+        conflicts.add("personal data");
+      }
       for (const w of words) {
         if (
           new RegExp("\\b" + w.replace(/s$/i, "") + "s?\\b", "i").test(x.quote)
@@ -734,10 +1002,13 @@ export function analyse(raw: string) {
       item.state = "Unclear";
       item.category = "conflict";
       item.rank = -2;
-      item.question =
-        "The request both includes and excludes " +
-        conflict +
-        ". Which rule applies, and to whom?";
+      item.question = conflicts.has("personal data")
+        ? "How should we handle “" +
+          item.quote +
+          "” given the restriction on personal data? Should the restriction stand or is there an exception?"
+        : "The request both includes and excludes " +
+          conflict +
+          ". Which rule applies, and to whom?";
     }
   }
   const pendingAssets = [...assetsNeeded].filter((x) => !supplied.has(x));
@@ -796,7 +1067,11 @@ export function analyse(raw: string) {
       0,
     );
   clarifyWorkflow(list, raw, add);
-  return list.map((it, index) => ({ ...it, id: index + 1 }));
+  return list.map((it, index) => ({
+    ...it,
+    question: conciseQuestion(it.question),
+    id: index + 1,
+  }));
 }
 function clarifyWorkflow(
   list: Item[],
@@ -970,14 +1245,16 @@ function clarifyWorkflow(
   }
 
   const booking =
-    /\b(?:book(?:ing|s|ings)?|reserv(?:e|ations?)|purchas(?:e|ing)|buy(?:ing)?)\b/i;
+    workItems.some((i) => reservation.test(i.quote)) ||
+    (/\b(?:purchas(?:e|ing)|buy(?:ing)?)\b/i.test(evidence) &&
+      /\b(?:flights?|airfares?|tickets?|cabs?|rides?)\b/i.test(evidence));
   const flights =
     /\b(?:flights?|airfares?|airline tickets?|air tickets?|plane tickets?)\b/i;
   const cabs =
     /\b(?:cabs?|taxi(?:s|es)?|rides?|airport transfers?|shuttles?)\b/i;
   const group =
     /\b(?:in bulk|bulk|group(?:s)?|together|jointly|pool(?:ed|ing)?|altogether|shared|split fares?)\b/i;
-  const travel = flights.test(evidence) && booking.test(evidence);
+  const travel = flights.test(evidence) && booking;
   const shared = group.test(evidence);
   if (
     travel &&
@@ -994,7 +1271,7 @@ function clarifyWorkflow(
     );
   if (
     shared &&
-    booking.test(evidence) &&
+    booking &&
     !/\b(?:pre.?formed groups?|invite.only|automatic matching|match by|fixed groups?)\b/i.test(
       raw,
     )
@@ -1010,7 +1287,7 @@ function clarifyWorkflow(
     );
   if (
     cabs.test(evidence) &&
-    booking.test(evidence) &&
+    booking &&
     !/\b(?:private cab|separate cab for each|shared cabs?|individual transfers?)\b/i.test(
       raw,
     )
@@ -1026,7 +1303,7 @@ function clarifyWorkflow(
     );
   if (
     shared &&
-    booking.test(evidence) &&
+    booking &&
     !/\b(?:pay individually|pays? separately|one person pays|organiser pays|organizer pays|each pays|split equally|no payments?|without payments?)\b/i.test(
       raw,
     )
@@ -1154,7 +1431,7 @@ function clarifyWorkflow(
       );
   }
   if (
-    booking.test(evidence) &&
+    booking &&
     !collision.test(evidence) &&
     !travel &&
     !shared &&
@@ -1163,14 +1440,16 @@ function clarifyWorkflow(
     )
   )
     probe(
-      /\b(?:book(?:ing|s|ings)?|reserv(?:e|ations?))\b/i,
+      reservation,
       "availability",
       "Reservation confirmation",
       "Is a reservation confirmed immediately or after approval? What happens if two people request the last spot?",
       1,
     );
   probe(
-    /\b(?:swap|exchange|trade|barter|lend|borrow|rent|rental|hire)\b/i,
+    financialRent.test(evidence)
+      ? /\b(?:swap|exchange|trade|barter|lend|borrow|hire)\b/i
+      : /\b(?:swap|exchange|trade|barter|lend|borrow|rent|rental|hire)\b/i,
     "exchange",
     "Handover and returns",
     "How do both parties confirm the handover, and what should happen if one person backs out?",
@@ -1238,7 +1517,11 @@ function clarifyWorkflow(
       /\b(?:notif(?:y|ications?)|alerts?|remind(?:ers?)?)\b/i,
       "notify",
       "Notification delivery",
-      "Which event triggers a message, who receives it, and through which channel?",
+      /\b(?:on (?:the )?\d{1,2}(?:st|nd|rd|th)?|every|daily|weekly|monthly|at \d+)\b/i.test(
+        evidence,
+      )
+        ? "Who should receive the reminder, and through which channel?"
+        : "Which event triggers a message, who receives it, and through which channel?",
       1,
     );
   probe(
@@ -1430,7 +1713,7 @@ function clarifyWorkflow(
     const specific =
       workItems.length >= 2 ||
       /^(?:build|add|create|make) (?:a |an )?(?:page|map|button|logo|gallery|form|newsletter|blog|menu)$/i.test(
-        target?.quote ?? "",
+        target?.text ?? "",
       ) ||
       list.some(
         (i) =>
@@ -1448,13 +1731,14 @@ function clarifyWorkflow(
         (!/\b(?:static|single|only|exactly|read.only)\b/i.test(evidence) &&
           target.quote.split(/\s+/).length >= 9))
     ) {
-      const intent = target.quote
+      const requested = target.quote.endsWith("?") ? target.text : target.quote;
+      const intent = requested
         .split(/\b(?:to help|that lets?|where|for users to|to|for)\s+/i)
         .filter((s) => s.trim())
         .at(-1)
         ?.trim();
       const subject =
-        intent && intent.split(/\s+/).length >= 3 ? intent : target.quote;
+        intent && intent.split(/\s+/).length >= 3 ? intent : requested;
       const topic =
         subject.split(/\s+/).slice(0, 14).join(" ") +
         (subject.split(/\s+/).length > 14 ? "…" : "");
@@ -1511,22 +1795,44 @@ export function brief(
   );
   const decision = items.find((i) => linked(d, i));
   const isDetail = (i: Item) =>
-    ["Owner", "Deadline", "owner", "date", "destination"].includes(i.category);
+    [
+      "Owner",
+      "Deadline",
+      "Budget",
+      "Timeline",
+      "askBudget",
+      "askDate",
+      "askSignoff",
+      "askUsers",
+      "owner",
+      "date",
+      "destination",
+    ].includes(i.category);
   const pending = items.filter(
     (i) => i.state !== "Excluded" && !yes.includes(i) && i !== decision,
   );
   const section = (label: string, lines: string[]) =>
-    label + "\n" + (lines.join("\n") || "None");
+    lines.length ? label + "\n" + lines.join("\n") : "";
   return [
     title.trim() || "Project brief",
     notes.trim(),
+    section(
+      "CONTEXT",
+      uncovered(source, items)
+        .filter((g) => contextOnly(g.quote))
+        .map((g) => "- " + g.quote),
+    ),
+    section(
+      "NEEDS REVIEW",
+      uncovered(source, items)
+        .filter((g) => !contextOnly(g.quote))
+        .map((g) => "- " + g.quote),
+    ),
     section("APPROVED CHECKLIST", [
-      ...yes
-        .filter((i) => !["Owner", "Deadline"].includes(i.category))
-        .map((i) => "[ ] " + i.text),
+      ...yes.filter((i) => !isDetail(i)).map((i) => "[ ] " + i.text),
       ...(decision && !isDetail(decision) ? ["[ ] " + d.rule] : []),
     ]),
-    section("RESPONSIBILITIES AND DATES", [
+    section("PROJECT DETAILS", [
       ...yes.filter(isDetail).map((i) => "- " + i.text),
       ...(decision && isDetail(decision) ? ["- " + d.rule] : []),
     ]),
@@ -1545,10 +1851,7 @@ export function brief(
       : "",
     section(
       "TO BE CONFIRMED",
-      pending.map(
-        (i) =>
-          "- " + i.text + (i.state === "Confirmed" ? " (awaiting review)" : ""),
-      ),
+      pending.filter((i) => i.state === "Confirmed").map((i) => "- " + i.text),
     ),
     section(
       "CLIENT QUESTIONS",
@@ -1577,4 +1880,164 @@ export function brief(
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+// Compute coverage from current source links, including after an edit or removal.
+export function uncovered(text: string, items: Item[]) {
+  const spans = items
+    .filter((i) => valid(i, text))
+    .map((i) => [i.start, i.start + i.quote.length])
+    .sort((a, b) => a[0] - b[0]);
+  const gaps: { start: number; quote: string }[] = [];
+  let cursor = 0;
+  function gap(end: number) {
+    for (const part of text
+      .slice(cursor, end)
+      .matchAll(/(?:[^\n.!?;]|\.(?=[\w]))+\??/g)) {
+      const quote = part[0].replace(/^[\s,;:•-]+|[\s,;:•-]+$/gu, "");
+      if (!quote || social(quote)) continue;
+      const start = cursor + part.index! + part[0].indexOf(quote);
+      const fragment =
+        (cursor > 0 && part.index === 0 && !/^[\s]*[.!?;\n]/.test(part[0])) ||
+        (end < text.length && cursor + part.index! + part[0].length === end);
+      if (
+        fragment &&
+        /^(?:(?:we |i )?need (?:it|this)|it should be|get it live|launch|we need|and|or|but|then|while|we want it|deliver|it must be|with|for|a|our|my|the|which|where|that)$/i.test(
+          quote,
+        )
+      )
+        continue;
+      gaps.push({ quote, start });
+    }
+  }
+  for (const [a, b] of spans) {
+    if (a > cursor) gap(a);
+    cursor = Math.max(cursor, b);
+  }
+  gap(text.length);
+  return gaps;
+}
+
+export function scopeChecks(source: string, items: Item[]) {
+  const facts = items.map((i) => i.category);
+  const mentioned = (pattern: RegExp) =>
+    pattern.test(source) ||
+    items.some((i) => i.manual && pattern.test(i.question));
+  const prompts: { category: string; text: string; question: string }[] = [];
+  const offer = (category: string, text: string, question: string) => {
+    if (!facts.includes(category)) prompts.push({ category, text, question });
+  };
+  if (
+    !items.some(
+      (i) => i.category === "Deliverable" || i.category === "conflict",
+    )
+  )
+    return prompts;
+  if (
+    !facts.includes("Budget") &&
+    !mentioned(
+      /\b(?:budget|funding|spending limit|cost ceiling|can spend|can pay|not to exceed|fixed price|INR|USD|EUR|rupees|dollars|lakhs?)\b|[$€₹£]\s*\d|\b\d+(?:\.\d+)?k\b/i,
+    )
+  )
+    offer(
+      "askBudget",
+      "Project budget",
+      "What budget range should the first release fit within?",
+    );
+  if (
+    !facts.some((k) => ["Deadline", "Timeline", "date"].includes(k)) &&
+    !mentioned(
+      /\b(?:deadline|timeline|turnaround|no rush|not urgent|no hurry|whenever|delivery date|launch date|due date|target date|go live|asap|next (?:week|month|year)|\d+ (?:weeks?|months?|days?))\b/i,
+    )
+  )
+    offer(
+      "askDate",
+      "Delivery target",
+      "Is there a delivery date or milestone we need to meet?",
+    );
+  if (
+    !mentioned(
+      /\b(?:users?|audience|visitors?|members?|admins?|staff|customers?|clients?|shoppers?|guests?|people|ppl|individuals?|musicians?|artists?|trainers?|recruiters?|couples?|applicants?|candidates?|students?|travell?ers?|volunteers?|subscribers?|patients?|employees?|team|parents?|managers?|teachers?|buyers?|sellers?|anyone|everyone|public|personal use|internal use|myself|for me|for (?:our |the )?[\w-]+s)\b|\b[\w'-]+s\s+(?:can|should|must|need|upload|view|add|request|receive|mark|inspect|submit|choose|review|order|use|see|book|reserve|vote|manage)\b/i,
+    )
+  )
+    offer(
+      "askUsers",
+      "Audience",
+      "Who will use the first release, and what does each group need to do?",
+    );
+  if (
+    !mentioned(
+      /\b(?:sign[ -]?off|signs? (?:it )?off|approv(?:er|al|es?|ing)|final say|acceptance criteria|decides?|accept(?:s)? (?:the )?(?:build|work|release)|decision maker)\b/i,
+    )
+  )
+    offer(
+      "askSignoff",
+      "Sign-off",
+      "Who will sign off on the work, and how will they decide it is ready?",
+    );
+  return prompts;
+}
+
+export function clientMessage(items: Item[], d: Decision) {
+  const pending = questions(items).filter((i) => !linked(d, i));
+  const answered = items.some((i) => linked(d, i));
+  const lines = pending.slice(0, 5).map((i, n) => n + 1 + ". " + i.question);
+  return [
+    "Hi, thanks for sharing the project details.",
+    answered
+      ? "My understanding of your reply is that we agreed on the following.\n" +
+        d.rule
+      : "",
+    lines.length
+      ? "Before I finalise the scope, could you clarify " +
+        (lines.length === 1 ? "one point?" : "these points?") +
+        "\n" +
+        lines.join("\n")
+      : "Is there anything else I should include before I finalise the scope?",
+    "Thank you!",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+export function mixedLanguage(text: string) {
+  const english =
+    /\b(?:for|with|from|my|our|we|the|and|please|build|make|website|app|need|want|user|site|class|can|should|create|design)\b/i;
+  return (
+    english.test(text) &&
+    (/[\u0900-\u097f\u0980-\u09ff\u0a00-\u0d7f\u0600-\u06ff\u4e00-\u9fff]/u.test(
+      text,
+    ) ||
+      (text.match(
+        /\b(?:bhai|mujhe|mujhko|mera|meri|mere|hamare|humein|hume|humko|ek|ka|ki|ke|ko|hai|hain|bhi|aur|liye|mein|karo|chahiye|chahie|banana|banao|karna|karni|hoga|wala|wali|hona|nahi|kya)\b/gi,
+      )?.length ?? 0) >= 2)
+  );
+}
+
+export function relevantTopic(title: string, input: string) {
+  if (title === "Rental period" && financialRent.test(input)) return false;
+  if (
+    title === "Rescheduling" &&
+    !reservation.test(input) &&
+    !/\b(?:schedule|slots?|appointments?)\b/i.test(input)
+  )
+    return false;
+  if (
+    title === "Table availability" &&
+    !/\b(?:restaurant|tables?|dining|cafe)\b/i.test(input)
+  )
+    return false;
+  if (
+    title === "Minimum group size" &&
+    !/\b(?:travel|fares?|tickets?|flights?|trips?|journeys?)\b/i.test(input)
+  )
+    return false;
+  const contexts: Record<string, RegExp> = {
+    "Clinical access":
+      /\b(?:doctor|clinic|hospital|healthcare|medical|patients?|physician|dentist|therapy)\b/i,
+    "Event capacity":
+      /\b(?:attendees?|events?|audience|tickets?|rsvp|venue|conference|festival|seminar)\b/i,
+    "Entry verification":
+      /\b(?:passes|pass|admission|tickets?|entry|check[ -]?in|attendees?|gate)\b/i,
+  };
+  return !Object.hasOwn(contexts, title) || contexts[title].test(input);
 }

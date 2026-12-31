@@ -195,7 +195,7 @@ test("approve and edit directly from export", async ({ page: p }) => {
   await act(p, "accept").click();
   await expect(p.locator("[data-approval]").first()).not.toBeChecked();
   await expect(p.locator("pre")).toContainText(
-    "Festival page (awaiting review)",
+    "TO BE CONFIRMED\n- Festival page",
   );
   await p.emulateMedia({ media: "print" });
   await expect(p.locator("#preview")).toBeVisible();
@@ -208,7 +208,7 @@ test("unmarked passage can be reviewed without retyping", async ({
   await act(p, "analyse").click();
   await act(p, "show:Confirmed").click();
   await expect(p.locator("#filter")).toHaveValue("Confirmed");
-  await p.locator(".unmarked summary").click();
+  await expect(p.locator(".unmarked summary")).toContainText("Needs review");
   await act(p, "gap:0").click();
   await expect(field(p, "phrase")).toHaveValue(/The sky is blue/);
 });
@@ -254,4 +254,97 @@ test("a gift registry stays open to interpretation until the reviewer decides", 
   );
   await expect(p.locator("pre")).not.toContainText("[ ] Guests can contribute");
   await expect(p.locator("pre")).not.toContainText("Payment processing");
+});
+
+test("optional scope prompts and client copy stay separate from the internal brief", async ({
+  page: p,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await p
+    .locator("#raw")
+    .fill("Build a portal. Blue triangles. Budget is $800.");
+  await act(p, "analyse").click();
+  await expect(p.locator(".unmarked")).toContainText("Blue triangles");
+  await expect(p.locator("[data-action^='scope:']")).toHaveCount(3);
+  await act(p, "scope:0").click();
+  await expect(p.locator(".questions")).toContainText("delivery date");
+  await act(p, "page:3").click();
+  await expect(p.locator("#preview")).toContainText("NEEDS REVIEW");
+  await expect(p.locator("#preview")).toContainText("Blue triangles");
+  await p.getByText("Client message", { exact: false }).first().click();
+  await act(p, "copyMessage").click();
+  const text = await p.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain("delivery date");
+  expect(text).not.toMatch(
+    /Blue triangles|PROJECT DETAILS|NEEDS REVIEW|Budget is/,
+  );
+  await p.emulateMedia({ media: "print" });
+  await expect(p.locator("#message")).toBeHidden();
+});
+test("a mixed request gets a visible warning and retains the source", async ({
+  page: p,
+}) => {
+  const text =
+    "Bhai ek website chahiye for my coaching class with fees and test results";
+  await p.locator("#raw").fill(text);
+  await act(p, "analyse").click();
+  await expect(p.getByText(/Mixed language detected/)).toBeVisible();
+  await expect(p.locator("#source")).toContainText(text);
+});
+test("privacy conflict cannot become an approved checklist item by default", async ({
+  page: p,
+}) => {
+  await p
+    .locator("#raw")
+    .fill(
+      "Do not store personal information. Save each visitor's email address.",
+    );
+  await act(p, "analyse").click();
+  await expect(p.locator(".questions")).toContainText(
+    "restriction on personal data",
+  );
+  await act(p, "page:3").click();
+  await expect(p.locator("#preview")).not.toContainText("[ ] Save");
+  await expect(p.locator("#preview")).toContainText(
+    "Do not store personal information",
+  );
+});
+test("context and client questions remain separate from requested work", async ({
+  page: p,
+}) => {
+  await p
+    .locator("#raw")
+    .fill(
+      "The dashboard is slow. Can you do a logo? What happens if the upload fails?",
+    );
+  await act(p, "analyse").click();
+  await expect(
+    p.getByRole("heading", { name: "Context", exact: true }),
+  ).toBeVisible();
+  await expect(p.locator("article").first()).toContainText("Create a logo");
+  await expect(p.locator(".questions")).not.toContainText("Can you do a logo?");
+  await act(p, "page:3").click();
+  await expect(p.locator("#preview")).toContainText(
+    "CONTEXT\n- The dashboard is slow",
+  );
+  await expect(p.locator("#message")).not.toContainText(
+    "What happens if the upload fails?",
+  );
+  await expect(p.locator("#message")).toContainText("If the upload fails");
+});
+test("approve each role separately without approving the other two", async ({
+  page: p,
+}) => {
+  await p
+    .locator("#raw")
+    .fill(
+      "Receptionists confirm appointments, dentists write notes and patients get an SMS",
+    );
+  await act(p, "analyse").click();
+  await act(p, "approve:2").click();
+  await act(p, "page:3").click();
+  await expect(p.locator("#preview")).toContainText("[ ] Dentists write notes");
+  await expect(p.locator("#preview")).not.toContainText("[ ] Receptionists");
+  await expect(p.locator("#preview")).not.toContainText("[ ] Patients");
 });

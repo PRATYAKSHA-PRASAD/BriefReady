@@ -1,0 +1,64 @@
+We need a seed exchange. Gardeners list packets and neighbours request them. No messaging.
+ Tasks: [
+  'We need a seed exchange',
+  'Gardeners list packets',
+  'Neighbours request them'
+]
+ Missed: [] [] Context or Needs review: []
+ Other: [ 'exclusion', 'exchange' ] [ 'askBudget', 'askDate', 'askSignoff' ]
+Build a reading log for pupils. Teachers can export a CSV. Our headteacher signs off. Budget £900. Launch by 4 June.
+ Tasks: [ 'Build a reading log for pupils', 'Teachers can export a CSV' ]
+ Missed: [] [] Context or Needs review: [ 'Our headteacher signs off' ]
+ Other: [ 'Budget', 'Deadline' ] []
+Make a bike repair queue. Mechanics diagnose faults. Riders collect their bikes when ready.
+ Tasks: [
+  'Make a bike repair queue',
+  'Mechanics diagnose faults',
+  'Riders collect their bikes when ready'
+]
+ Missed: [] [] Context or Needs review: []
+ Other: [ 'reproduce' ] [ 'askBudget', 'askDate', 'askUsers', 'askSignoff' ]
+A dashboard for water tanks. Show a warning below 15%. Do not send SMS.
+ Tasks: [ 'A dashboard for water tanks', 'Show a warning below 15%' ]
+ Missed: [] [] Context or Needs review: []
+ Other: [ 'exclusion', 'data' ] [ 'askBudget', 'askDate', 'askUsers', 'askSignoff' ]
+Design a poster archive. Curators scan posters and editors approve them. We already have all the images.
+ Tasks: [
+  'Design a poster archive',
+  'Curators scan posters',
+  'Editors approve them'
+]
+ Missed: [] [] Context or Needs review: [ 'We already have all the images' ]
+ Other: [ 'approval' ] [ 'askBudget', 'askDate', 'askUsers' ]
+Need a route map for a fun run in three weeks. Budget is €650. No GPS tracking.
+ Tasks: [ 'Need a route map for a fun run' ]
+ Missed: [] [] Context or Needs review: []
+ Other: [ 'Timeline', 'Budget', 'exclusion' ] [ 'askUsers', 'askSignoff' ]
+We want a volunteer roster. If a leader is absent, the deputy takes over.
+ Tasks: [ 'We want a volunteer roster' ]
+ Missed: [ 'deputy takes over' ] [] Context or Needs review: [ 'If a leader is absent, the deputy takes over' ]
+ Other: [ 'journey' ] [ 'askBudget', 'askDate', 'askSignoff' ]
+Create a museum kiosk. It should read exhibit descriptions aloud. Visitors choose the language.
+ Tasks: [
+  'Create a museum kiosk',
+  'It should read exhibit descriptions aloud',
+  'Visitors choose the language'
+]
+ Missed: [] [] Context or Needs review: []
+ Other: [ 'owner' ] [ 'askBudget', 'askDate', 'askSignoff' ]
+Please build a directory of local clubs. Hide private numbers. Parents browse by suburb.
+ Tasks: [
+  'Please build a directory of local clubs',
+  'Parents browse by suburb'
+]
+ Missed: [ 'Hide private numbers' ] [] Context or Needs review: [ 'Hide private numbers' ]
+ Other: [] [ 'askBudget', 'askDate', 'askSignoff' ]
+A site for a craft fair. Stallholders apply online. The committee votes on each application. No online payments.
+ Tasks: [
+  'A site for a craft fair',
+  'Stallholders apply online',
+  'The committee votes on each application'
+]
+ Missed: [] [] Context or Needs review: []
+ Other: [ 'exclusion' ] [ 'askBudget', 'askDate', 'askUsers', 'askSignoff' ]
+{ full: 8, hit: 21, total: 23, excluded: 4, missed: 0 }

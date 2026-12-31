@@ -1012,3 +1012,14 @@ dialog p {
     white-space: normal;
   }
 }
+#message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  padding: 14px 0;
+}
+@media print {
+  .unmarked {
+    display: none !important;
+  }
+}

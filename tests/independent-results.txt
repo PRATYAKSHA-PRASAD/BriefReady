@@ -1,0 +1,61 @@
+Build a lost property board. Porters log items, students claim them and supervisors approve claims. No chat.
+ Tasks: [
+  'Build a lost property board',
+  'Porters log items, students claim them and supervisors approve claims'
+]
+ Missed: [] [] Context or Needs review: []
+ Other: [ 'exclusion', 'approval' ] [ 'askBudget', 'askDate' ]
+Could you design a menu for our cafe? Under £850, by the start of September.
+ Tasks: [ 'Design a menu for our cafe' ]
+ Missed: [] [] Context or Needs review: []
+ Other: [ 'Deadline', 'Budget' ] [ 'askUsers', 'askSignoff' ]
+Our existing calendar is confusing. Add a week view. Do not add notifications.
+ Tasks: [ 'Add a week view' ]
+ Missed: [] [] Context or Needs review: [ 'Our existing calendar is confusing' ]
+ Other: [ 'exclusion' ] [ 'askBudget', 'askDate', 'askUsers', 'askSignoff' ]
+Create a birdwatching journal. Observers record sightings and researchers export records. No location tracking.
+ Tasks: [
+  'Create a birdwatching journal',
+  'Observers record sightings',
+  'Researchers export records'
+]
+ Missed: [] [] Context or Needs review: []
+ Other: [ 'exclusion' ] [ 'askBudget', 'askDate', 'askUsers', 'askSignoff' ]
+Customers browse secondhand books. Shops update stock each night.
+ Tasks: [
+  'Customers browse secondhand books',
+  'Shops update stock each night'
+]
+ Missed: [] [] Context or Needs review: []
+ Other: [] [ 'askBudget', 'askDate', 'askSignoff' ]
+A web app for an orchestra. Players audition online. Conductors rate performances.
+ Tasks: [ 'A web app for an orchestra' ]
+ Missed: [ 'audition online', 'rate performances' ] [] Context or Needs review: [ 'Players audition online', 'Conductors rate performances' ]
+ Other: [ 'journey', 'boundary' ] [ 'askBudget', 'askDate', 'askUsers', 'askSignoff' ]
+Please send monthly rent alerts to flatmates via email on the 1st.
+ Tasks: [ 'Please send monthly rent alerts to flatmates via email on the 1st' ]
+ Missed: [] [] Context or Needs review: []
+ Other: [ 'journey', 'boundary' ] [ 'askBudget', 'askDate', 'askUsers', 'askSignoff' ]
+Could you build a page for a chess club? Members reserve a board. Spectators see the results.
+ Tasks: [
+  'Build a page for a chess club',
+  'Members reserve a board',
+  'Spectators see the results'
+]
+ Missed: [] [] Context or Needs review: []
+ Other: [ 'availability' ] [ 'askBudget', 'askDate', 'askSignoff' ]
+We need a repair tracker for laptops. Engineers replace parts, the manager checks costs and customers receive an invoice.
+ Tasks: [
+  'We need a repair tracker for laptops',
+  'Engineers replace parts, the manager checks costs and customers receive an invoice'
+]
+ Missed: [] [] Context or Needs review: []
+ Other: [ 'reproduce' ] [ 'askBudget', 'askDate', 'askSignoff' ]
+Make a dog walking app. Owners post routes and walkers accept jobs. No in-app payments.
+ Tasks: [
+  'Make a dog walking app',
+  'Owners post routes and walkers accept jobs'
+]
+ Missed: [] [] Context or Needs review: []
+ Other: [ 'exclusion' ] [ 'askBudget', 'askDate', 'askUsers', 'askSignoff' ]
+{ full: 9, hit: 23, total: 25, excluded: 4, missed: 0 }

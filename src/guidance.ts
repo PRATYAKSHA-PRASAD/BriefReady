@@ -189,29 +189,3 @@ export function suggestion(item: Item): Suggestion | undefined {
       };
   }
 }
-export function uncovered(text: string, items: Item[]) {
-  const spans = items
-    .filter((i) => i.start >= 0 && i.quote)
-    .map((i) => [i.start, i.start + i.quote.length])
-    .sort((a, b) => a[0] - b[0]);
-  let cursor = 0;
-  const gaps: { start: number; quote: string }[] = [];
-  function gap(end: number) {
-    const fragment = text.slice(cursor, end);
-    const value = fragment.replace(/^[\s.!?,;:•-]+|[\s.!?,;:•-]+$/gu, "");
-    if (
-      value.length >= 3 &&
-      !/^(?:we need it|it should be|get it live|launch|we need|and|but|we want it|deliver|it must be)$/i.test(
-        value,
-      )
-    ) {
-      gaps.push({ start: cursor + fragment.indexOf(value), quote: value });
-    }
-  }
-  for (const [a, b] of spans) {
-    if (a > cursor) gap(a);
-    cursor = Math.max(cursor, b);
-  }
-  gap(text.length);
-  return gaps;
-}
