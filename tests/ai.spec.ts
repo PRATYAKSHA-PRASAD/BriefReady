@@ -96,3 +96,39 @@ test("abstain when no topic fits", async ({ page: p }) => {
     timeout: 15000,
   });
 });
+
+test("unfamiliar operations get editable prompts with separate attribution", async ({
+  page: p,
+}) => {
+  await start(
+    p,
+    "Build a tool that scans handwritten recipes and converts them to metric units.",
+  );
+  await act(p, "accept").click();
+  const row = p
+    .locator("dialog label")
+    .filter({ hasText: "Acceptance example" });
+  await expect(row).toContainText("Convert them to metric units", {
+    timeout: 15000,
+  });
+  await expect(row).toContainText("From the request");
+  await row.locator("input").check();
+  await act(p, "accept").click();
+  await expect(p.locator(".questions")).toContainText(
+    "one example that should pass",
+  );
+});
+test("size comparison gets model and request suggestions", async ({
+  page: p,
+}) => {
+  await start(
+    p,
+    "Make a PWA that takes body measurements, compares them to a brand's size chart and tells a customer what size to order online.",
+  );
+  await act(p, "accept").click();
+  await expect(p.locator("dialog")).toContainText(
+    "Brand and product coverage",
+    { timeout: 15000 },
+  );
+  await expect(p.locator("dialog")).toContainText("Fit preference");
+});

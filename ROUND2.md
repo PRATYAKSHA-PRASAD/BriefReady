@@ -16,13 +16,13 @@ A freelancer quoting a festival site needs to know what “vote once” means. A
 
 ## Implementation and changes
 
-The app runs deterministic English rules in the browser. After the travel and wishlist examples exposed gaps, we added an optional second review. Find more questions uses [MiniLM with ONNX Runtime Web](docs/ai/README.md) on the device to rank a question library by meaning. Suggestions require manual selection and only enter the Missing section. A failed download leaves the core workflow available. TypeScript represents findings, source offsets and the active decision. Vite bundles the app into a single page so reviewers can also open it offline. GitHub Pages hosts the public copy. No service receives pasted requests from the app. There are no accounts, persistent drafts, analytics, external model calls or runtime API keys. A saved export may contain private text.
+The app runs deterministic English rules in the browser. After the travel and wishlist examples exposed gaps, we added an optional second review. Find more questions uses [MiniLM with ONNX Runtime Web](docs/ai/README.md) on the device to rank a question library by meaning. Action-based prompts can supplement weak library matches. Suggestions require manual selection and only enter the Missing section. A failed download leaves the core workflow available. TypeScript represents findings, source offsets and the active decision. Vite bundles the app into a single page so reviewers can also open it offline. GitHub Pages hosts the public copy. No service receives pasted requests from the app. There are no accounts, persistent drafts, analytics, external model calls or runtime API keys. A saved export may contain private text.
 
 The build uses a static page instead of a server framework. It uses exact source checks and manual correction. The comparison score describes differences in typed entries, so a paraphrase can inflate it. The source check establishes where words appear. Reviewers decide whether the wording actually supports the claim.
 
 ## Test evidence and limitations
 
-76 Vitest checks passed. The same 23 Playwright cases passed in Chrome and Edge on Windows. The suite covers approval resets, editing, copy and download, inert markup, narrow layouts and missing evidence. See tests/app.spec.ts, tests/ai.spec.ts and tests/rules.test.ts.
+82 Vitest checks passed. The same 25 Playwright cases passed in Chrome and Edge on Windows. The suite covers approval resets, editing, copy and download, inert markup, narrow layouts and missing evidence. See tests/app.spec.ts, tests/ai.spec.ts and tests/rules.test.ts.
 
 Across 12 synthetic requests, confirmed drafts contained 18 of 18 labelled phrases. The expected blocker category appeared in the first two questions for 10 of 10 labelled blockers. Both clear cases produced no questions. The evaluation checks that all automatic confirmations have matching source spans and that no checklist entry appears before approval. This cannot establish that every human-approved item is supported. The examples have been reused for regression testing. No freelancer interviews or usability study are claimed.
 

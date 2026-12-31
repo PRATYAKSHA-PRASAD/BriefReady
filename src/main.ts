@@ -42,6 +42,7 @@ import {
   MessagesSquare,
 } from "lucide";
 import {
+  followUps,
   examples,
   analyse,
   states,
@@ -225,7 +226,7 @@ function original() {
 function card(i: Item) {
   const ok = i.approved || linked(d, i);
   return `<article id="card${i.id}" class="finding ${i.id === active ? "selected" : ""}"><div class="row"><div class="kind">${badge(i.state)}${i.state === "Confirmed" ? `<small>${i.category === "Owner" ? "Responsibility" : i.category === "Deadline" ? "Date" : "Deliverable"}</small>` : ""}</div><div class="actions">${ok ? '<small class="ok">Approved</small>' : ""}${btn("edit:" + i.id, "Edit", "pen-line", "ghost small")}</div></div>
- ${i.disputed ? "<small>Conflicting wording. Withheld from exclusions.</small>" : ""}<h3>${e(i.text)}</h3>${i.category === "semantic" ? "<small>Selected from local AI suggestions</small>" : ""}${i.quote ? btn("quote:" + i.id, e(i.quote), "quote", "quote") : "<small>No source phrase</small>"}
+ ${i.disputed ? "<small>Conflicting wording. Withheld from exclusions.</small>" : ""}<h3>${e(i.text)}</h3>${i.category === "checkPrompt" ? "<small>Selected from request-based prompts</small>" : ""}${i.category === "semantic" ? "<small>Selected from local AI suggestions</small>" : ""}${i.quote ? btn("quote:" + i.id, e(i.quote), "quote", "quote") : "<small>No source phrase</small>"}
  ${i.question ? `<p>${e(i.question)}</p>` : ""}
  ${i.state === "Excluded" ? "" : `<div class="end">${i.state === "Confirmed" ? btn("approve:" + i.id, ok ? "Undo approval" : "Approve", ok ? "undo-2" : "check", ok ? "ghost small" : "outline small") : btn("resolve:" + i.id, d.id === i.id ? "Open decision" : "Compare readings", "git-branch", "outline small")}</div>`}</article>`;
 }
@@ -371,7 +372,7 @@ function aiReview() {
       .join(". ") || source;
   modal(
     "Find more questions",
-    `<p>MiniLM compares your wording with examples and suggests questions from a library. It can miss details or suggest irrelevant topics.</p><p>Runs on this device. ${model ? "The model is ready." : "First use downloads about 35 MB from this site."} No API key is needed. Your request stays in this tab.</p>`,
+    `<p>MiniLM looks for related examples. BriefReady also creates follow-up questions from the actions in your request. It can miss details or suggest irrelevant topics.</p><p>Runs on this device. ${model ? "The model is ready." : "First use downloads about 35 MB from this site."} No API key is needed. Your request stays in this tab.</p>`,
     "Run local AI",
     () => {
       modal(
@@ -421,12 +422,16 @@ function aiReview() {
             model.onmessage = null;
             model.onerror = null;
           }
-          const matches: Match[] = data.results.filter(
+          const matches: Match[] = [
+            ...data.results,
+            ...followUps(items),
+          ].filter(
             (r: Match) =>
               !items.some(
                 (i) => i.question === r.question || i.text === r.title,
               ),
           );
+          matches.splice(4);
           if (!matches.length) {
             modal(
               "No additional matches",
@@ -436,7 +441,7 @@ function aiReview() {
           }
           modal(
             "Suggested client questions",
-            `<p>Select only relevant questions. They will appear under Missing for you to edit. Nothing is approved automatically.</p>${matches.map((m, n) => `<div class="quick"><label><input type="checkbox" data-match="${n}"><span>${e(m.title)}<small>${e(m.question)}</small></span></label></div>`).join("")}`,
+            `<p>Select only relevant questions. They will appear under Missing for you to edit. Nothing is approved automatically.</p>${matches.map((m, n) => `<div class="quick"><label><input type="checkbox" data-match="${n}"><span>${e(m.title)}<small>${m.score < 0 ? "From the request" : "AI library match"}</small><small>${e(m.question)}</small></span></label></div>`).join("")}`,
             "Add selected",
             () => {
               const chosen = matches.filter(
@@ -451,7 +456,7 @@ function aiReview() {
                   question: m.question,
                   quote: "",
                   start: -1,
-                  category: "semantic",
+                  category: m.score < 0 ? "checkPrompt" : "semantic",
                   rank: Math.max(3, ...items.map((i) => i.rank)) + 1,
                   approved: false,
                 });

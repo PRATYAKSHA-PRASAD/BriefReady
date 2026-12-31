@@ -2,6 +2,39 @@ import type { Item } from "./engine";
 type Suggestion = { names: string[]; rows: string[][]; check: string };
 export function suggestion(item: Item): Suggestion | undefined {
   switch (item.category) {
+    case "measurementInput":
+      return {
+        names: ["Manual entry", "Guided capture"],
+        rows: [
+          ["Enter measurements and units", "Follow capture instructions"],
+          ["Numeric values", "Capture inputs and derived measurements"],
+          ["Unit conversion", "Capture capability and permissions"],
+        ],
+        check:
+          "What should happen if a measurement is missing or the shopper declines permission?",
+      };
+    case "chartSource":
+      return {
+        names: ["Maintain charts manually", "Sync brand data"],
+        rows: [
+          ["Select a maintained chart", "Look up the product"],
+          ["Versioned chart rows", "Brand identifiers and cached sizes"],
+          ["Named chart owner", "Brand data access"],
+        ],
+        check:
+          "A chart changes after a recommendation. How should a returning shopper be informed?",
+      };
+    case "fitRule":
+      return {
+        names: ["Recommend one", "Show both sizes"],
+        rows: [
+          ["Read one recommendation", "Compare the two fits"],
+          ["Priority rule", "Per-measurement results"],
+          ["Brand guidance", "Detailed size ranges"],
+        ],
+        check:
+          "Try measurements at a boundary and on opposite sides of two size ranges.",
+      };
     case "giftMethod":
       return {
         names: ["Reserve a gift", "Fund a gift"],

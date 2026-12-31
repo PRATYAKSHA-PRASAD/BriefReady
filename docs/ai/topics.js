@@ -1,6 +1,17 @@
 // Each row pairs an example meaning with a decision to discuss. No example is a requirement.
 export const topics = [
   [
+    "A shopper compares body measurements with a clothing brand’s size chart to decide which garment size to order online.",
+    "Brand and product coverage",
+    "Which brands and garment types must work at launch, and do size charts vary by product within a brand?",
+  ],
+  [
+    "Software checks readings from a machine or industrial sensor to detect unusual values and flag equipment failures.",
+    "False alarms",
+    "Who can mark an alert as a false alarm, and should that affect future warnings?",
+  ],
+
+  [
     "Donors raise funds for a cause by pooling contributions to a charity campaign.",
     "Donation goal",
     "What happens to the donations if the campaign falls short of its goal?",

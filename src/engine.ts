@@ -164,6 +164,194 @@ function actorTasks(q: string) {
   return tasks.length > 1 ? tasks : [];
 }
 
+// Extract an ordered chain of operations. Keep the original words for every
+// action, even when a normalized label is clearer in the checklist.
+const sizingPattern =
+  /\b(?:size (?:charts?|guides?|tables?)|sizing charts?|clothing sizes?|what size|which size|garment sizes?)\b/i;
+const measurementPattern =
+  /\b(?:(?:body|personal|user|customer|individual|physical) )?measurements?\b/i;
+function flowTasks(q: string) {
+  const tasks: { text: string; quote: string; offset: number }[] = [];
+  if (
+    /\b(?:unless|if|only|except|nor|not|cannot|without|maybe|might|optionally|rather than|alternatively|or|once|must not|later)\b/i.test(
+      q,
+    )
+  )
+    return tasks;
+  const steps = [
+    ...q.matchAll(
+      /\b(takes?|collects?|captures?|reads?|accepts?|receives?|records?|scans?|imports?|uses?|checks?|compares?|matches?|converts?|analy[sz]es?|calculates?|estimates?|computes?|evaluates?|detects?|identifies|classifies|extracts?|generates?|predicts?|recommends?|suggests?|tells?|displays?|shows?|returns?|outputs?|alerts?|flags?|sends?|reports?|ranks?|picks?|selects?|chooses?|finds?|determines?|gives?)\s+/gi,
+    ),
+  ];
+  if (steps.length < 2 || steps.length > 10) return [];
+  const prefix = q.slice(0, steps[0].index).trim();
+  if (
+    prefix &&
+    (!/\b(?:pwa|progressive web app|app|website|tool|system|software|program|calculator|platform|service|dashboard|bot|it|which|that)\b/i.test(
+      prefix,
+    ) ||
+      /\b(?:can|allow|allows|let|lets|must|should)\s+\w+\s*$/i.test(prefix))
+  )
+    return [];
+  const product = prefix.match(
+    /\b(pwa|progressive web app|app|website|tool|system|calculator|platform|dashboard|bot)\b/i,
+  );
+  if (
+    product &&
+    /\b(?:make|build|create|develop|need|want|design)\b/i.test(prefix)
+  ) {
+    const name = product[0].toLowerCase();
+    tasks.push({
+      text:
+        "Build " +
+        (name === "app" ? "an " : "a ") +
+        (name === "pwa" ? "progressive web app (PWA)" : name),
+      offset: 0,
+      quote: prefix.slice(0, product.index! + product[0].length),
+    });
+  }
+  const sizing = sizingPattern.test(q) && measurementPattern.test(q);
+  for (const [j, m] of steps.entries()) {
+    const from = m.index!,
+      to = steps[j + 1]?.index ?? q.length;
+    let quote = q
+      .slice(from, to)
+      .replace(
+        /(?:[\s,]+(?:and|then|also|it|which|that|to)\b){1,4}[\s,]*$/i,
+        "",
+      )
+      .trim()
+      .replace(/,$/, "");
+    if (sizing && j === 0)
+      quote = quote.replace(/\s+and according to\b.*$/i, "");
+    const object = quote.slice(m[0].length).trim();
+    if (
+      !object ||
+      /^(?:and|the|a|an|of|to|with|for|from|against|by|in|on|at)$|\b(?:a|an|the|to|for|with|by|of|against|on|their|each|this|an?)$/i.test(
+        object,
+      ) ||
+      (/\b(?:should|can|must)\b/i.test(object) && !/^tells?$/i.test(m[1]))
+    )
+      return [];
+    let verb = m[1].toLowerCase().replace(/ies$/, "y").replace(/s$/, "");
+    let text = verb[0].toUpperCase() + verb.slice(1) + " " + object;
+    if (sizing) {
+      if (
+        measurementPattern.test(object) &&
+        /^(?:take|collect|capture|accept|receive)$/.test(verb) &&
+        !/\b(?:camera|manually|image|photos?|scan|sensor|inch|cm|height|waist|weight)\b/i.test(
+          object,
+        )
+      )
+        text = "Collect the shopper’s measurements";
+      if (
+        verb === "compare" &&
+        sizingPattern.test(object) &&
+        !measurementPattern.test(object)
+      )
+        text = "Compare the shopper’s measurements with " + object;
+      if (verb === "tell" && /\b(?:what|which) size\b/i.test(object))
+        text = "Show the shopper which size to order";
+    }
+    const link =
+      sizing && verb === "compare"
+        ? q
+            .slice(0, from)
+            .toLowerCase()
+            .lastIndexOf("according to the measurements")
+        : -1;
+    tasks.push({
+      text,
+      quote: link >= 0 ? q.slice(link, from) + quote : quote,
+      offset: link >= 0 ? link : from,
+    });
+  }
+  return tasks;
+}
+export function followUps(items: Item[]) {
+  const rows = items.filter(
+    (i) => i.state === "Confirmed" && i.category === "Deliverable",
+  );
+  const words = rows.map((i) => i.quote).join(" ");
+  const prompts: { title: string; question: string; score: number }[] = [];
+  const ask = (title: string, question: string) =>
+    prompts.push({ title, question, score: -1 });
+  if (sizingPattern.test(words) && measurementPattern.test(words)) {
+    if (!/\b(?:loose|tight|relaxed|snug|fit preference)\b/i.test(words))
+      ask(
+        "Fit preference",
+        "Should the suggested size change if the shopper prefers a close or relaxed fit?",
+      );
+    if (!/\b(?:confidence|explain|reason why|show why)\b/i.test(words))
+      ask(
+        "Recommendation details",
+        "Should the shopper see just the size or also which measurements led to that choice?",
+      );
+    if (
+      !/\b(?:centimetres|centimeters|inches|metric|imperial|cm)\b/i.test(words)
+    )
+      ask(
+        "Units and conversion",
+        "If the shopper enters inches and the chart uses centimetres, how should values be converted and rounded?",
+      );
+    return prompts;
+  }
+  const actionable = rows.filter(
+    (i) =>
+      !/^(?:build|make|create) (?:a |an )?(?:app|tool|website|platform|pwa|progressive web app \(PWA\))$/i.test(
+        i.text,
+      ),
+  );
+  if (!actionable.length && items.some((i) => i.category === "scope")) {
+    ask(
+      "First task",
+      "Which person should use this, and what is the first action they need to complete?",
+    );
+    ask(
+      "Example outcome",
+      "Can you show a sample input and the exact result you want the user to receive?",
+    );
+    return prompts;
+  }
+  if (
+    !actionable.length ||
+    (!items.some((i) => i.state === "Unclear" || i.state === "Missing") &&
+      words.split(/\s+/).length < 10)
+  )
+    return prompts;
+  const trim = (t: string) =>
+    t.length > 84 ? t.slice(0, 81).replace(/\s+\S*$/, "") + "…" : t;
+  const first = trim(actionable[0].text),
+    last = trim(actionable[actionable.length - 1].text);
+  if (actionable.length > 1)
+    ask(
+      "Step dependency",
+      "If “" +
+        first +
+        "” fails, should “" +
+        last +
+        "” still be available? What should the user see?",
+    );
+  else if (
+    words.split(/\s+/).length >= 6 ||
+    items.some((i) => i.category === "journey")
+  )
+    ask(
+      "Failure and retry",
+      "If “" +
+        last +
+        "” cannot be completed, what should the user be able to correct or retry?",
+    );
+  if (prompts.length)
+    ask(
+      "Acceptance example",
+      "For “" +
+        last +
+        "”, can you give one example that should pass and one that should be rejected?",
+    );
+  return prompts;
+}
+
 export function analyse(raw: string) {
   const list: Item[] = [];
   const seen = new Set<string>();
@@ -312,7 +500,7 @@ export function analyse(raw: string) {
       for (const match of dates)
         deadlines.push({ value: match[0], start: at + match.index! });
       const work =
-        /\b(build|make|set up|develop|create|include|need|want|design|implement|display|enable|allow|let|support|show|offer|use|add|have to|must|allow|upload|download|integrate|sync|send|accept|collect|limit|should|can|gets?|choose|vote|book|register|submit|sell|sign up|contact form|pages?|app|website|site|store|portfolio|dashboard|gallery|directory|form|payment|booking|logo|feature|search|login|checkout|portal|tool|menu|landing|blog|cart|newsletter|sign.?up|integration|reports?|notifications?|calculator|catalog(?:ue)?|webshop|map|payments?|chat|tracking|filter|profile|registration|analytics|video|shop|platform|pricing|reviews?|testimonials?|faq|screens?|links?|users?|buttons?|schedule|track|export)\b/i.test(
+        /\b(pwa|compares?|recommends?|calculates?|measures?|build|make|set up|develop|create|include|need|want|design|implement|display|enable|allow|let|support|show|offer|use|add|have to|must|allow|upload|download|integrate|sync|send|accept|collect|limit|should|can|gets?|choose|vote|book|register|submit|sell|sign up|contact form|pages?|app|website|site|store|portfolio|dashboard|gallery|directory|form|payment|booking|logo|feature|search|login|checkout|portal|tool|menu|landing|blog|cart|newsletter|sign.?up|integration|reports?|notifications?|calculator|catalog(?:ue)?|webshop|map|payments?|chat|tracking|filter|profile|registration|analytics|video|shop|platform|pricing|reviews?|testimonials?|faq|screens?|links?|users?|buttons?|schedule|track|export)\b/i.test(
           q,
         );
       if (
@@ -404,6 +592,8 @@ export function analyse(raw: string) {
           }
           const actions =
             category === "Deliverable" && label && !date ? actorTasks(q) : [];
+          if (!actions.length && category === "Deliverable" && label && !date)
+            actions.push(...flowTasks(q));
           for (const a of actions)
             add("Confirmed", a.text, a.quote, at + a.offset, category);
           if (!actions.length)
@@ -586,6 +776,136 @@ function clarifyWorkflow(
       return;
     }
   };
+  const sizing =
+    sizingPattern.test(evidence) && measurementPattern.test(evidence);
+  const missing = (title: string, kind: string, prompt: string, rank: number) =>
+    add("Missing", title, "", -1, kind, prompt, rank);
+  if (sizing) {
+    if (
+      !/\b(?:self.enter|manually|manual entry|typed|enter their|camera|photos?|scan(?:ning)?|tape measure)\b/i.test(
+        evidence,
+      )
+    )
+      probe(
+        measurementPattern,
+        "measurementInput",
+        "Measurement method",
+        "Which measurements are needed, and should shoppers enter them manually or use a guided capture method?",
+        0,
+      );
+    if (
+      !/\b(?:api|supplier feed|imported from|provided by|uploaded by|maintained by|we (?:will )?(?:supply|provide) the (?:size )?charts?)\b/i.test(
+        raw,
+      )
+    )
+      missing(
+        "Brand chart source",
+        "chartSource",
+        "Who supplies each brand’s size chart, and how will we get updates when a brand changes it?",
+        0,
+      );
+    if (
+      !/\b(?:between sizes|in between|size up|size down|larger size|smaller size)\b/i.test(
+        raw,
+      )
+    )
+      probe(
+        sizingPattern,
+        "fitRule",
+        "Choosing a size",
+        "If one measurement points to M and another to L, should the app recommend one size, show both or ask for more details?",
+        1,
+      );
+    if (
+      !/\b(?:missing chart|no chart|unavailable chart|out of range|outside the chart|no matching size)\b/i.test(
+        raw,
+      )
+    )
+      missing(
+        "No suitable size",
+        "noSize",
+        "What should the shopper see if a chart is unavailable or none of its sizes fit?",
+        2,
+      );
+    if (
+      !/\b(?:delete|discard|never store|no storage|not (?:save|store)|session only|save measurements|retain|stored locally)\b/i.test(
+        raw,
+      )
+    )
+      missing(
+        "Measurement privacy",
+        "retention",
+        "Should measurements be discarded after each comparison or saved for reuse? If saved, how can a shopper delete them?",
+        2,
+      );
+    if (
+      /\b(?:online shopping|shopping online|other websites?|online stores?)\b/i.test(
+        evidence,
+      ) &&
+      !/\b(?:paste|product link|browser extension|catalogue|catalog)\b/i.test(
+        raw,
+      )
+    )
+      missing(
+        "Shopping workflow",
+        "productSelection",
+        "How does the app know which product the shopper is viewing — do they choose it in the app or share a product link?",
+        1,
+      );
+  } else {
+    const first = workItems.find((i) =>
+      /^(?:take|collect|capture|read|scan|accept|receive|record|import|use)\b/i.test(
+        i.text,
+      ),
+    );
+    const logic = workItems.find((i) =>
+      /^(?:compare|convert|analyse|analyze|calculate|estimate|compute|evaluate|detect|identify|classify|extract|generate|predict|determine|choose)\b/i.test(
+        i.text,
+      ),
+    );
+    const output = workItems.find((i) =>
+      /^(?:recommend|suggest|tell|display|show|return|output|alert|flag|send|report|rank|pick|select|find|give)\b/i.test(
+        i.text,
+      ),
+    );
+    const short = (x: Item) =>
+      x.text.length > 78 ? x.text.slice(0, 75) + "…" : x.text;
+    if ((first && logic) || (first && output) || (logic && output)) {
+      if (
+        first &&
+        !/\b(?:manually|entered by|via|using|from the|api|file format)\b/i.test(
+          first.quote,
+        )
+      )
+        missing(
+          "Required inputs",
+          "workflowInput",
+          "For “" +
+            short(first) +
+            "”, where does the information come from and which fields are required?",
+          0,
+        );
+      if (logic)
+        missing(
+          "Decision rule",
+          "workflowRule",
+          "For “" +
+            short(logic) +
+            "”, which rules or reference values determine the result? Can you give a worked example?",
+          0,
+        );
+      if (output)
+        missing(
+          "Uncertain result",
+          "workflowOutput",
+          "For “" +
+            short(output) +
+            "”, what should the user see if the inputs are incomplete or two results are equally plausible?",
+          1,
+        );
+    }
+  }
+
   const booking =
     /\b(?:book(?:ing|s|ings)?|reserv(?:e|ations?)|purchas(?:e|ing)|buy(?:ing)?)\b/i;
   const flights =
@@ -700,7 +1020,10 @@ function clarifyWorkflow(
     "Who is allowed to make the decision, and can a rejected request be revised and resubmitted?",
     1,
   );
-  if (!/\b(?:match by|rank by|based on|sorted by|exact match)\b/i.test(raw))
+  if (
+    !sizing &&
+    !/\b(?:match by|rank by|based on|sorted by|exact match)\b/i.test(raw)
+  )
     probe(
       /\b(?:match(?:ing|es)?|recommend(?:s|ing|ations?)?|suggest(?:ions?|s)?|rank(?:ing)?|pair(?:ing)?|assign(?:s|ing)?|allocat(?:e|ion))\b/i,
       "matching",

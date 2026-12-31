@@ -261,3 +261,69 @@ test("cross-role checks use the roles in unfamiliar requests", () => {
     ),
   ).toBe(true);
 });
+
+import { followUps } from "../src/engine";
+test("separate product, measurements, comparison and result without deciding how data is captured", () => {
+  const s =
+    "Please build a PWA, which takes body measurements and according to the measurements when someone does online shopping it compares the brand's size chart and tells the shopper which size to order.";
+  const rows = analyse(s);
+  const tasks = rows.filter((i) => i.category === "Deliverable");
+  expect(tasks.map((i) => i.text)).toEqual([
+    "Build a progressive web app (PWA)",
+    "Collect the shopper’s measurements",
+    "Compare the shopper’s measurements with the brand's size chart",
+    "Show the shopper which size to order",
+  ]);
+  expect(rows.every((i) => i.state === "Missing" || valid(i, s))).toBe(true);
+  expect(questions(rows).map((i) => i.category)).toEqual(
+    expect.arrayContaining([
+      "measurementInput",
+      "chartSource",
+      "fitRule",
+      "noSize",
+      "retention",
+      "productSelection",
+    ]),
+  );
+  expect(followUps(rows).some((i) => i.title === "Fit preference")).toBe(true);
+});
+test("honour specific decisions", () => {
+  const s =
+    "A tool that takes body measurements manually and compares them to a brand size chart. Discard the measurements after use. Size up when between sizes.";
+  expect(questions(analyse(s)).map((i) => i.category)).not.toContain(
+    "measurementInput",
+  );
+  expect(questions(analyse(s)).map((i) => i.category)).not.toContain(
+    "retention",
+  );
+  expect(questions(analyse(s)).map((i) => i.category)).not.toContain("fitRule");
+});
+test.each([
+  [
+    "Build a tool that reads vibration data, compares it with normal values and flags faulty turbines",
+    "Read vibration data",
+    "Flag faulty turbines",
+  ],
+  [
+    "Create a platform that collects soil samples, calculates acidity and suggests crops",
+    "Collect soil samples",
+    "Suggest crops",
+  ],
+  [
+    "Make a system that scans handwritten recipes and converts them to metric units",
+    "Scan handwritten recipes",
+    "Convert them to metric units",
+  ],
+])("derive review questions from actions in %s", (s, first, last) => {
+  const rows = analyse(s);
+  expect(
+    rows.filter((i) => i.state === "Confirmed").map((i) => i.text),
+  ).toEqual(expect.arrayContaining([first, last]));
+  expect(questions(rows).some((i) => i.question.includes(first))).toBe(true);
+  expect(followUps(rows).some((i) => i.question.includes(last))).toBe(true);
+});
+test("avoid presenting conditional steps as independent tasks", () => {
+  const s =
+    "Build a tool that reads a label and shows a price only if the product is available.";
+  expect(analyse(s).filter((i) => i.state === "Confirmed")).toHaveLength(1);
+});
