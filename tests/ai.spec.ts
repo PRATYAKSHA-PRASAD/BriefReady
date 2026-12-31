@@ -215,22 +215,21 @@ test("simulated browser model keeps all generated steps subject to human approva
   await p.locator('[data-field="answer"]').fill("First claim wins");
   await act(p, "generate:test").click();
   await act(p, "accept").click();
-  await expect(p.locator("dialog")).toContainText("second claim is declined");
+  await expect(p.locator("dialog")).toContainText("First claim wins");
+  await expect(p.locator("dialog")).not.toContainText(
+    "Keep the earliest claim",
+  );
   await act(p, "accept").click();
   await act(p, "page:3").click();
-  await expect(p.locator("#preview")).not.toContainText(
-    "second claim is declined",
-  );
+  await expect(p.locator("#preview")).not.toContainText("First claim wins");
   await act(p, "page:2").click();
   await act(p, "sign").click();
   await act(p, "page:3").click();
-  await expect(p.locator("#preview")).toContainText("second claim is declined");
+  await expect(p.locator("#preview")).toContainText("First claim wins");
   await act(p, "page:2").click();
   await p.locator('[data-field="answer"]').fill("Queue them instead");
   await act(p, "page:3").click();
-  await expect(p.locator("#preview")).not.toContainText(
-    "second claim is declined",
-  );
+  await expect(p.locator("#preview")).not.toContainText("First claim wins");
 });
 test("browser generation failure preserves the review", async ({ page: p }) => {
   await simulateModel(p, true);

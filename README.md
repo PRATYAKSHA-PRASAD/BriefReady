@@ -21,7 +21,7 @@ On the hosted Review screen choose Find more questions and then Run local AI. Th
 
 After Review request, select **Generate drafts**. An already available browser language model can run locally. Otherwise the reviewer can opt into Qwen3 0.6B via Wllama, with a 397 MB model download plus about 10 MB of runtime files. The model sees the complete request, including clauses the rules missed. It can propose new questions and source excerpts. Selecting an excerpt still requires separate approval before checklist export.
 
-In the Decision Ledger, **Draft two readings** proposes hypothetical actions, records and dependencies. Enter an actual reply before choosing **Draft rule and test from reply**. Review the result before replacing any manual work. Updating the answer invalidates approval.
+In the Decision Ledger, **Draft two readings** proposes hypothetical actions, records and dependencies. Enter an actual reply before choosing **Draft test from reply**. The model suggests a starting condition. The client reply is copied verbatim into the rule and expected result because a trial model reversed a blocking decision. Edit these fields for clarity before approval. The app rejects comparisons with identical action, data and dependency rows. Updating the answer invalidates approval.
 
 The change from the original plan addresses unfamiliar projects while retaining local processing. The core workflow can run immediately without either model. Generation may take minutes or fail on constrained devices. The deployed site downloads model assets only on demand. Client text is processed in the browser. See [models, attribution and testing](docs/ai/generator/README.md).
 
@@ -48,7 +48,7 @@ To use installed Chrome or Edge, set BROWSER_CHANNEL to chrome or msedge before 
 ## Evaluation
 The automated browser suite uses simulated native generation responses and exercises the real MiniLM model. A separate Chrome smoke test uses real Qwen weights served from a verified local file. An initial run proposed a kiln integration absent from the request. This led to restricting AI checklist candidates to exact excerpts. Human review remains necessary for meaning and relevance.
 
-85 Vitest checks passed and 28 Playwright tests passed in each of Chrome and Edge on Windows. Browser tests include clipboard and file export, manual corrections, reset, approval invalidation, markup handling, a network check and widths of 360, 390, 768 and 1280 CSS pixels.
+87 Vitest checks passed and 28 Playwright tests passed in each of Chrome and Edge on Windows. Browser tests include clipboard and file export, manual corrections, reset, approval invalidation, markup handling, a network check and widths of 360, 390, 768 and 1280 CSS pixels.
 
 The 12 synthetic requests in tests/heldout.json were labelled before engine development. On the initial run 18/18 labelled phrases appeared in confirmed drafts and 10/10 expected blocker categories were in the first two questions. The two clear requests had no automatic questions. See tests/results.txt for the latest rerun. The test counts phrase containment, not separate tasks, and categories, not question quality. It does not establish semantic accuracy, user satisfaction, or zero unsupported items after human approval. These are synthetic examples, not client data or interviews.
 

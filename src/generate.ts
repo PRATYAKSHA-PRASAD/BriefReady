@@ -149,7 +149,7 @@ const reviewSchema = record({
 });
 const side = record({ reading: str, action: str, data: str, dependency: str });
 const compareSchema = record({ first: side, second: side });
-const testSchema = record({ rule: str, when: str, expected: str });
+const testSchema = record({ when: str });
 export type Job = "review" | "compare" | "test";
 export const schemas = {
   review: reviewSchema,
@@ -162,8 +162,8 @@ const instructions = {
   review:
     "Read the complete request. Find up to four important unresolved implementation decisions unique to this project, especially exceptions, roles and conflicting constraints. Ask short, specific questions in plain English. Give alternative choices where useful. Keep each question under 22 words. Avoid generic questions, answers already stated and unrelated features. Then list up to four short exact quotes from the request that explicitly ask to build something. Copy each quote verbatim including the action. Do not extract background statements. Skip guesses, optional and excluded work. Use empty arrays when appropriate.",
   compare:
-    "Propose two distinct possible answers to the open question. For each give a short reading, the user's action, data stored, and an outside dependency or None. Treat them as alternatives, not agreed facts.",
-  test: "Use the actual client reply to draft one agreed requirement, one user action and one observable software response. In when, give the user action and precondition without the word When. In expected, say what the software allows, blocks, displays or changes. Test the reply, not a real-world outcome. Do not invent facts or numbers. If the reply does not resolve the question return empty strings.",
+    "Propose two distinct possible answers to the open question. Make the first option a manual choice by a person. Make the second an automatic software decision with different actions and stored data. Describe how each solves this exact problem. Use a short label, a concrete user action, a record and a dependency or None. Use at most 12 words per field. These are hypotheses.",
+  test: "Use the actual client reply to propose one specific user action or precondition that tests this decision. Return only the starting condition in the when field, without the word When. Do not describe the outcome or invent facts. If unclear return an empty string.",
 };
 export async function runGenerator(
   job: Job,
@@ -342,4 +342,38 @@ export function reviewSuggestions(
       add(task, "", quote);
     }
   return rows;
+}
+
+export function distinctReadings(names: string[], cells: string[][]) {
+  const normalize = (x: string) =>
+    x
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+  const [a, b] = names.map(normalize);
+  if (!a || !b || a === b) return false;
+  return cells.some(([x, y]) => normalize(x) !== normalize(y));
+}
+
+export function anchoredTest(reply: string, condition: unknown) {
+  const rule = clean(reply, 750);
+  let when = clean(condition).replace(/^when\s+/i, "");
+  const normalize = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[.!?]+$/, "")
+      .trim();
+  if (normalize(when) === normalize(rule)) {
+    const clause = rule.match(/^.+?\s+(?:if|when)\s+([^.!?]+)[.!?]?$/i);
+    if (!clause) return null;
+    when = clause[1].trim();
+  }
+  if (
+    !rule ||
+    !when ||
+    /^(?:yes|no|maybe|ok|unsure|tbd|it depends|not sure)[.!?]*$/i.test(rule)
+  )
+    return null;
+  // The suggested scenario may be wrong. Never let a model rewrite the client's expected outcome.
+  return { rule, when, expected: rule };
 }

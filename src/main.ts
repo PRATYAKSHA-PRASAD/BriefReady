@@ -1,4 +1,6 @@
 import {
+  anchoredTest,
+  distinctReadings,
   readyNative,
   warm,
   hasWeights,
@@ -321,7 +323,7 @@ function ledger() {
  <p>Each row with two different entries adds one point. Use your judgement to reorder the questions.</p>${btn("first", "Move question to top", "arrow-up", "outline")}</section>
  <section class="paper pad form"><h2>Record the decision</h2>
  ${field("Client reply", "answer", d.answer, "Paste the exact answer", true)}
- ${location.protocol === "file:" ? "" : btn("generate:test", "Draft rule and test from reply", "lightbulb", "outline small")}
+ ${location.protocol === "file:" ? "" : btn("generate:test", "Draft test from reply", "lightbulb", "outline small")}
  ${field("Agreed requirement", "rule", d.rule, "What must the build do?", true)}
  <h2>Acceptance tests</h2>${hint ? `<div class="hint">${ic("lightbulb")}<span>${e(hint.check)}</span></div>` : ""}${d.tests.map(([a, b], j) => `<div class="test"><div class="row"><b>Test ${j + 1}</b>${j ? btn("rmtest:" + j, "Remove", "x", "ghost small") : ""}</div>${field("When", "tests:" + j + ":0", a, "Action or condition")}${field("Expected result", "tests:" + j + ":1", b, "Observable outcome")}</div>`).join("")}
  ${btn("test", "Add test", "plus", "ghost")}<div class="approval">${decisionStatus()}</div></section></div>`
@@ -545,7 +547,7 @@ function requestDraft(job: Job) {
         ? "Review new questions and exact excerpts before adding them. A draft can take a few minutes."
         : job === "compare"
           ? "Review two hypothetical readings before replacing the current comparison."
-          : "Review a rule and one test based on the client’s reply before replacing your current rule and tests.";
+          : "The model suggests a test condition. Your reply supplies the rule and expected result.";
     modal(
       "Generate on this device",
       `<p>${info}</p><p>${detail} Your text stays in the browser. The model can misunderstand a request.</p>`,
@@ -658,8 +660,14 @@ function reviewDraft(job: Job, result: any, engine: string) {
     const row = (key: string) => cols.map((c) => clean(c?.[key], 180));
     const names = row("reading"),
       cells = ["action", "data", "dependency"].map(row);
-    if (![...names, ...cells.flat()].every(Boolean) || names[0] === names[1])
-      return none();
+    if (![...names, ...cells.flat()].every(Boolean)) return none();
+    if (!distinctReadings(names, cells)) {
+      modal(
+        "The options were too similar",
+        "<p>The model did not identify different build choices. Your comparison is unchanged. Enter two readings manually or try a more specific client question.</p>",
+      );
+      return;
+    }
     modal(
       "Two possible readings",
       `<p>${engine} · These examples are hypothetical. Applying them resets decision approval.</p>${names.map((name, i) => `<h3>${e(name)}</h3><p>Action — ${e(cells[0][i])}<br>Stored data — ${e(cells[1][i])}<br>Dependency — ${e(cells[2][i])}</p>`).join("")}`,
@@ -672,13 +680,12 @@ function reviewDraft(job: Job, result: any, engine: string) {
       },
     );
   } else {
-    const rule = clean(result?.rule),
-      when = clean(result?.when).replace(/^when\s+/i, ""),
-      expected = clean(result?.expected).replace(/^(then|expect)\s+/i, "");
-    if (!rule || !when || !expected) return none();
+    const draft = anchoredTest(d.answer, result?.when);
+    if (!draft) return none();
+    const { rule, when, expected } = draft;
     modal(
       "Check against the reply",
-      `<p>Client reply — ${e(d.answer)}</p><p>${engine} · ${e(rule)}</p><p>When ${e(when)}<br>Expect ${e(expected)}</p><p>This replaces the current rule and all test rows and resets approval.</p>`,
+      `<p>Rule from the client reply — ${e(rule)}</p><p>${engine} suggested this condition. Check it against the client’s wording.</p><p>When ${e(when)}<br>Expected result — ${e(expected)}</p><p>This replaces the current rule and all test rows and resets approval.</p>`,
       "Use this draft",
       () => {
         d.rule = rule;

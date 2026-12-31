@@ -378,3 +378,42 @@ test("a model cannot turn background context into a new integration", () => {
     ),
   ).toEqual([]);
 });
+
+import { distinctReadings } from "../src/generate";
+test("different labels with identical build implications cannot replace an existing comparison", () => {
+  expect(
+    distinctReadings(
+      ["Manage kiln", "Handle kiln"],
+      [
+        ["Configure.", "configure"],
+        ["status", "Status "],
+        ["None", "None"],
+      ],
+    ),
+  ).toBe(false);
+  expect(
+    distinctReadings(
+      ["Staff review", "Automatic block"],
+      [
+        ["Review", "Block"],
+        ["status", "Status "],
+        ["None", "None"],
+      ],
+    ),
+  ).toBe(true);
+});
+
+import { anchoredTest } from "../src/generate";
+test("preserve the client decision verbatim instead of a model prediction", () => {
+  const reply = "Block the firing if incompatible glazes are in the same kiln.";
+  expect(anchoredTest(reply, "When an artist starts a firing")).toEqual({
+    rule: reply,
+    when: "an artist starts a firing",
+    expected: reply,
+  });
+  expect(anchoredTest("Maybe", "on submit")).toBeNull();
+  expect(anchoredTest(reply, "When " + reply)?.when).toBe(
+    "incompatible glazes are in the same kiln",
+  );
+  expect(anchoredTest("Reject duplicates", "Reject duplicates.")).toBeNull();
+});

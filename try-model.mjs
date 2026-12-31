@@ -167,6 +167,7 @@ try {
       .locator('[data-field="answer"]')
       .fill("Block the firing if incompatible glazes are in the same kiln.");
     await generate("test");
+    assert.match(await p.locator("dialog").innerText(),/Expected result — Block the firing/);
     await act("accept");
     await act("page:3");
     assert.ok(

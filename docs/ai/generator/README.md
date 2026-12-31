@@ -12,7 +12,7 @@ BriefReady checks for an English text model already available through the browse
 
 The full original request is supplied to the drafting model. Generation is separate from the MiniLM matching tool. The output must have the requested JSON structure. The reviewer selects suggestions. For proposed checklist items the app uses only the exact extracted words, checks source occurrence, suppresses common negative or tentative forms and requires separate approval. The exact quote can still be misleading. Confirm its meaning and check for duplicates.
 
-A comparison is hypothetical and cannot provide a reply. A test is drafted only after a user enters a reply. Replacing the comparison or test resets approval. Read and correct the draft before approval. Small models can repeat questions, miss context, invent options or propose weak tests.
+A comparison is hypothetical and cannot provide a reply. A test condition is drafted only after a user enters a reply. Replacing the comparison or test resets approval. Read and correct the draft before approval. Small models can repeat questions, miss context, invent options or propose weak tests.
 
 Qwen has a conservative input guard of 4,400 serialized characters and a 4,096-token context. Dense text can hit token limits sooner. The main editor still accepts 10,000 characters. First-use transfer, memory and CPU time vary substantially. Prefer a modern desktop browser with sufficient free storage and memory. Restricted downloads, a slow connection, memory pressure or invalid output can prevent generation. The local review is preserved.
 
