@@ -958,3 +958,28 @@ dialog .end {
     white-space: pre-wrap;
   }
 }
+.localAI {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #e7f0ed;
+  border-radius: 12px;
+  padding: 13px 18px;
+  margin: 0 0 18px;
+  color: var(--green);
+}
+.localAI small {
+  display: block;
+  color: #405d58;
+  font-size: 13px;
+}
+.localAI button {
+  color: #255844;
+  border-color: #b6cfc5;
+}
+dialog .quick small {
+  font-size: 14px;
+  color: var(--ink);
+}

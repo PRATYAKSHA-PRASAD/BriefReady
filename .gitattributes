@@ -1,0 +1,4 @@
+docs/ai/*.wasm binary
+docs/ai/*.onnx binary
+docs/ai/vocab.txt -text
+docs/ai/*.mjs -text

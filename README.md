@@ -13,6 +13,10 @@ Open the live site or the standalone docs/index.html in Chrome or Edge, or build
 4. For a synthetic demo, enter "Yes, one vote per ticket" as the reply. Set the agreed requirement to "Allow one vote per ticket across devices". For the test use "a used ticket votes again" and "all tallies remain unchanged". Approve.
 5. Open Final brief. Edit and approve checklist entries here. Copy the text, download it or print to PDF. Return to the ledger, change the answer and verify that the old test disappears from the approved export.
 
+## Optional local AI
+
+On the hosted Review screen choose Find more questions and then Run local AI. The first use loads approximately 35 MB. The standalone HTML keeps the core review offline. See [model details, licenses and limitations](docs/ai/README.md).
+
 ## Build and test
 Use Node 24 and pnpm 11. Run these from the project folder.
 
@@ -34,7 +38,7 @@ To use installed Chrome or Edge, set BROWSER_CHANNEL to chrome or msedge before 
 - No network service processes requests. Inputs are escaped for display. Content stays in memory unless copied or downloaded. Clear or close the tab to discard it. A downloaded text file is for reading, not restoration.
 
 ## Evaluation
-76 Vitest checks passed and 20 Playwright tests passed in each of Chrome and Edge on Windows. Browser tests include clipboard and file export, manual corrections, reset, approval invalidation, markup handling, a network check and widths of 360, 390, 768 and 1280 CSS pixels.
+76 Vitest checks passed and 23 Playwright tests passed in each of Chrome and Edge on Windows. Browser tests include clipboard and file export, manual corrections, reset, approval invalidation, markup handling, a network check and widths of 360, 390, 768 and 1280 CSS pixels.
 
 The 12 synthetic requests in tests/heldout.json were labelled before engine development. On the initial run 18/18 labelled phrases appeared in confirmed drafts and 10/10 expected blocker categories were in the first two questions. The two clear requests had no automatic questions. See tests/results.txt for the latest rerun. The test counts phrase containment, not separate tasks, and categories, not question quality. It does not establish semantic accuracy, user satisfaction, or zero unsupported items after human approval. These are synthetic examples, not client data or interviews.
 
@@ -47,4 +51,4 @@ Rules are narrow English heuristics. They can miss unusual wording, unnamed depe
 3. Save and resume a structured local review file with validation and a confidentiality warning.
 
 ## Attribution
-Solo project by Pratyaksha Prasad. OpenAI Codex assisted with planning, design, implementation, testing and documentation. Claude contributed planning suggestions and drafted an earlier proposal revision prompt. The runtime uses no external AI. Lucide icons and the Inter and Source Serif 4 fonts are bundled locally. Their notices are included in licenses and embedded in the built HTML.
+Solo project by Pratyaksha Prasad. OpenAI Codex assisted with planning, design, implementation, testing and documentation. Claude contributed planning suggestions and drafted an earlier proposal revision prompt. Optional semantic matching runs MiniLM locally via ONNX Runtime Web. Lucide icons and the Inter and Source Serif 4 fonts are bundled locally. Their notices are included in licenses and embedded in the built HTML.

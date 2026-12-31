@@ -181,7 +181,7 @@ function modal(
 function help() {
   modal(
     "How BriefReady works",
-    `<ol class="guide"><li><b>Start with one message.</b> Remove private details or try a sample. English phrase rules suggest findings locally.</li><li><b>Check the source.</b> Select a quote to see its context. Mark missed text and add a finding. Only approve work the source supports.</li><li><b>Resolve a decision.</b> Copy questions to your client. Compare two readings of one open item, then record the reply, rule and acceptance test.</li><li><b>Export the brief.</b> Approved work enters the checklist. Unresolved items stay separate. Editing a reply resets its approval.</li></ol><p>Drafts live in this tab only. Download before leaving. A text export is for reference and cannot restore a session.</p>`,
+    `<ol class="guide"><li><b>Start with one message.</b> Remove private details or try a sample. English phrase rules suggest findings locally. On the hosted site, Find more questions uses an optional local model to look for additional decisions.</li><li><b>Check the source.</b> Select a quote to see its context. Mark missed text and add a finding. Only approve work the source supports.</li><li><b>Resolve a decision.</b> Copy questions to your client. Compare two readings of one open item, then record the reply, rule and acceptance test.</li><li><b>Export the brief.</b> Approved work enters the checklist. Unresolved items stay separate. Editing a reply resets its approval.</li></ol><p>Drafts live in this tab only. Download before leaving. A text export is for reference and cannot restore a session.</p>`,
   );
 }
 function draw(p = page, top = false) {
@@ -225,7 +225,7 @@ function original() {
 function card(i: Item) {
   const ok = i.approved || linked(d, i);
   return `<article id="card${i.id}" class="finding ${i.id === active ? "selected" : ""}"><div class="row"><div class="kind">${badge(i.state)}${i.state === "Confirmed" ? `<small>${i.category === "Owner" ? "Responsibility" : i.category === "Deadline" ? "Date" : "Deliverable"}</small>` : ""}</div><div class="actions">${ok ? '<small class="ok">Approved</small>' : ""}${btn("edit:" + i.id, "Edit", "pen-line", "ghost small")}</div></div>
- ${i.disputed ? "<small>Conflicting wording. Withheld from exclusions.</small>" : ""}<h3>${e(i.text)}</h3>${i.quote ? btn("quote:" + i.id, e(i.quote), "quote", "quote") : "<small>No source phrase</small>"}
+ ${i.disputed ? "<small>Conflicting wording. Withheld from exclusions.</small>" : ""}<h3>${e(i.text)}</h3>${i.category === "semantic" ? "<small>Selected from local AI suggestions</small>" : ""}${i.quote ? btn("quote:" + i.id, e(i.quote), "quote", "quote") : "<small>No source phrase</small>"}
  ${i.question ? `<p>${e(i.question)}</p>` : ""}
  ${i.state === "Excluded" ? "" : `<div class="end">${i.state === "Confirmed" ? btn("approve:" + i.id, ok ? "Undo approval" : "Approve", ok ? "undo-2" : "check", ok ? "ghost small" : "outline small") : btn("resolve:" + i.id, d.id === i.id ? "Open decision" : "Compare readings", "git-branch", "outline small")}</div>`}</article>`;
 }
@@ -248,6 +248,9 @@ function review() {
         btn("page:2", "Decision ledger", "", "primary", "arrow-right"),
     ) +
     progress +
+    (location.protocol === "file:"
+      ? ""
+      : `<div class="localAI"><div><strong>Check for missing decisions</strong><small>Optional AI matches your request to more questions on this device.</small></div>${btn("ai", "Find more questions", "lightbulb", "outline small")}</div>`) +
     `<div class="workspace reviewing"><div class="side"><section class="paper pad sourcebox"><div class="row"><h2>Original request</h2>${btn("page:0", "Edit", "pen-line", "small ghost")}</div>
  <div id="source" tabindex="0">${original()}</div>${unmarked}<small>Select text to link it to a new finding.</small>${btn("add", "Add finding", "plus", "outline full")}</section>
  <section class="paper pad askbox"><div class="row"><h2>Client questions</h2>${btn("copyQ", "Copy", "copy", "small ghost", "", !qs.length)}</div><ol class="questions">${qs.map((i, j) => `<li>${e(i.question)}<div class="actions">${btn("resolve:" + i.id, "Record reply", "", "small ghost")}${j ? btn("up:" + i.id, "Move up", "arrow-up", "small ghost") : ""}</div></li>`).join("") || "<p>No open questions detected. Check the main steps and edge cases. Use Add finding to record anything missing.</p>"}</ol></section></div>
@@ -340,7 +343,144 @@ function finalView() {
   );
 }
 
+type Match = { title: string; question: string; score: number };
+let model: Worker | undefined;
+function stopModel() {
+  model?.terminate();
+  model = undefined;
+}
+function aiReview() {
+  if (location.protocol === "file:") {
+    modal(
+      "AI suggestions need the hosted app",
+      '<p>The offline copy runs the standard review. To use the optional local AI model, open <a href="https://pratyaksha-prasad.github.io/BriefReady/" target="_blank" rel="noopener">BriefReady online</a> and paste the request there. Your draft will stay in this tab.</p>',
+    );
+    return;
+  }
+  const candidates = items.filter(
+    (i) =>
+      i.state === "Confirmed" &&
+      i.category === "Deliverable" &&
+      valid(i, source),
+  );
+  const input =
+    Array.from(new Set(candidates.map((i) => i.quote)))
+      .filter(
+        (s, _, all) => !all.some((other) => other !== s && other.includes(s)),
+      )
+      .join(". ") || source;
+  modal(
+    "Find more questions",
+    `<p>MiniLM compares your wording with examples and suggests questions from a library. It can miss details or suggest irrelevant topics.</p><p>Runs on this device. ${model ? "The model is ready." : "First use downloads about 35 MB from this site."} No API key is needed. Your request stays in this tab.</p>`,
+    "Run local AI",
+    () => {
+      modal(
+        "Checking for missing decisions",
+        '<p role="status" id="aiStatus">Loading the local model…</p>',
+        "Stop",
+        stopModel,
+      );
+      let pending = true;
+      const cleanup = () => {
+        pending = false;
+        clearTimeout(timeout);
+        dialog.removeEventListener("close", cancel);
+      };
+      function cancel() {
+        if (pending && !dialog.open) {
+          cleanup();
+          stopModel();
+        }
+      }
+      const fail = () => {
+        if (!pending) return;
+        cleanup();
+        stopModel();
+        if (dialog.open)
+          modal(
+            "AI suggestions unavailable",
+            "<p>The model could not load or run. Try again with a stable connection and a recent browser. Your review and approvals are unchanged.</p>",
+          );
+      };
+      const timeout = window.setTimeout(fail, 180000);
+      dialog.addEventListener("close", cancel);
+      try {
+        model ??= new Worker(new URL("./ai/worker.js", document.baseURI), {
+          type: "module",
+        });
+        model.onerror = fail;
+        model.onmessage = ({ data }) => {
+          if (!pending || !dialog.open) return;
+          if (data.failed) return fail();
+          if (data.status) {
+            $("#aiStatus").textContent = data.status;
+            return;
+          }
+          cleanup();
+          if (model) {
+            model.onmessage = null;
+            model.onerror = null;
+          }
+          const matches: Match[] = data.results.filter(
+            (r: Match) =>
+              !items.some(
+                (i) => i.question === r.question || i.text === r.title,
+              ),
+          );
+          if (!matches.length) {
+            modal(
+              "No additional matches",
+              "<p>The model found no new close matches in the question library. Check who can take each action, what can fail and how success will be measured.</p>",
+            );
+            return;
+          }
+          modal(
+            "Suggested client questions",
+            `<p>Select only relevant questions. They will appear under Missing for you to edit. Nothing is approved automatically.</p>${matches.map((m, n) => `<div class="quick"><label><input type="checkbox" data-match="${n}"><span>${e(m.title)}<small>${e(m.question)}</small></span></label></div>`).join("")}`,
+            "Add selected",
+            () => {
+              const chosen = matches.filter(
+                (_, n) => $<HTMLInputElement>(`[data-match="${n}"]`).checked,
+              );
+              if (!chosen.length) return;
+              for (const m of chosen)
+                items.push({
+                  id: ++serial,
+                  state: "Missing",
+                  text: m.title,
+                  question: m.question,
+                  quote: "",
+                  start: -1,
+                  category: "semantic",
+                  rank: Math.max(3, ...items.map((i) => i.rank)) + 1,
+                  approved: false,
+                });
+              filter = "Missing";
+              active = serial;
+              draw();
+              $("#card" + serial)?.scrollIntoView({ block: "center" });
+              toast("Added to Missing. Edit each question before sharing.");
+            },
+          );
+          const submit = $<HTMLButtonElement>('dialog [data-action="accept"]');
+          submit.disabled = true;
+          dialog.querySelectorAll("input").forEach(
+            (box) =>
+              (box.onchange = () => {
+                submit.disabled = !dialog.querySelector("input:checked");
+              }),
+          );
+        };
+        model.postMessage(input);
+      } catch {
+        fail();
+      }
+    },
+  );
+}
+
 function reset() {
+  stopModel();
   source = raw = notes = "";
   title = "Project brief";
   items = [];
@@ -592,6 +732,9 @@ document.addEventListener("click", async (ev) => {
     id = Number(arg) || 0,
     it = find(id);
   switch (key) {
+    case "ai":
+      aiReview();
+      break;
     case "print":
       window.print();
       break;
