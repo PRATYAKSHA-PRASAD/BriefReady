@@ -1,221 +1,743 @@
-
-import {createIcons,ArrowRight,ArrowLeft,ArrowUpRight,ArrowUp,ArrowDown,ClipboardPaste,ClipboardList,Check,CheckCheck,CheckCircle2,CircleHelp,LockKeyhole,Plus,Trash2,Copy,Download,FileText,FilePenLine,GitBranch,Lightbulb,Vote,Store,Camera,CalendarDays,ChevronRight,Quote,PenLine,X,ShieldCheck,AlertCircle,Info,RefreshCw,MinusCircle,ListChecks,BookOpen,CornerDownRight,Undo2,Eye,FileCheck2,MessagesSquare} from 'lucide'
-import {examples,analyse,states,questions,brief,linked,valid,type State,type Decision,type Item} from './engine'
-import {illustration,logo} from './art'
-import './style.css'
-const icons={ArrowRight,ArrowLeft,ArrowUpRight,ArrowUp,ArrowDown,ClipboardPaste,ClipboardList,Check,CheckCheck,CheckCircle2,CircleHelp,LockKeyhole,Plus,Trash2,Copy,Download,FileText,FilePenLine,GitBranch,Lightbulb,Vote,Store,Camera,CalendarDays,ChevronRight,Quote,PenLine,X,ShieldCheck,AlertCircle,Info,RefreshCw,MinusCircle,ListChecks,BookOpen,CornerDownRight,Undo2,Eye,FileCheck2,MessagesSquare}
-const paint=()=>createIcons({icons,attrs:{'aria-hidden':'true','stroke-width':1.75}})
-const $=<T extends HTMLElement=HTMLElement>(s:string)=>document.querySelector<T>(s)!
-const e=(v:string)=>v.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
-const ic=(name:string)=>name?`<i data-lucide="${name}"></i>`:''
-function btn(action:string,label:string,icon='',cls='',end='',off=false){
- return `<button type="button" data-action="${action}" class="${cls}" ${off?'disabled':''}>${ic(icon)}${label}${ic(end)}</button>`
+import {
+  createIcons,
+  ArrowRight,
+  ArrowLeft,
+  ArrowUpRight,
+  ArrowUp,
+  ArrowDown,
+  ClipboardPaste,
+  ClipboardList,
+  Check,
+  CheckCheck,
+  CheckCircle2,
+  CircleHelp,
+  LockKeyhole,
+  Plus,
+  Trash2,
+  Copy,
+  Download,
+  FileText,
+  FilePenLine,
+  GitBranch,
+  Lightbulb,
+  Vote,
+  Store,
+  Camera,
+  CalendarDays,
+  ChevronRight,
+  Quote,
+  PenLine,
+  X,
+  ShieldCheck,
+  AlertCircle,
+  Info,
+  RefreshCw,
+  MinusCircle,
+  ListChecks,
+  BookOpen,
+  CornerDownRight,
+  Undo2,
+  Eye,
+  FileCheck2,
+  MessagesSquare,
+} from "lucide";
+import {
+  examples,
+  analyse,
+  states,
+  questions,
+  brief,
+  linked,
+  valid,
+  type State,
+  type Decision,
+  type Item,
+} from "./engine";
+import { illustration, logo } from "./art";
+import "./style.css";
+const icons = {
+  ArrowRight,
+  ArrowLeft,
+  ArrowUpRight,
+  ArrowUp,
+  ArrowDown,
+  ClipboardPaste,
+  ClipboardList,
+  Check,
+  CheckCheck,
+  CheckCircle2,
+  CircleHelp,
+  LockKeyhole,
+  Plus,
+  Trash2,
+  Copy,
+  Download,
+  FileText,
+  FilePenLine,
+  GitBranch,
+  Lightbulb,
+  Vote,
+  Store,
+  Camera,
+  CalendarDays,
+  ChevronRight,
+  Quote,
+  PenLine,
+  X,
+  ShieldCheck,
+  AlertCircle,
+  Info,
+  RefreshCw,
+  MinusCircle,
+  ListChecks,
+  BookOpen,
+  CornerDownRight,
+  Undo2,
+  Eye,
+  FileCheck2,
+  MessagesSquare,
+};
+const paint = () =>
+  createIcons({
+    icons,
+    attrs: { "aria-hidden": "true", "stroke-width": 1.75 },
+  });
+const $ = <T extends HTMLElement = HTMLElement>(s: string) =>
+  document.querySelector<T>(s)!;
+const e = (v: string) =>
+  v
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+const ic = (name: string) => (name ? `<i data-lucide="${name}"></i>` : "");
+function btn(
+  action: string,
+  label: string,
+  icon = "",
+  cls = "",
+  end = "",
+  off = false,
+) {
+  return `<button type="button" data-action="${action}" class="${cls}" ${off ? "disabled" : ""}>${ic(icon)}${label}${ic(end)}</button>`;
 }
-const main=$('main'), dialog=$<HTMLDialogElement>('dialog')
-let timer:number
-function toast(msg:string){$('#notice').textContent=msg;window.clearTimeout(timer);timer=window.setTimeout(()=>$('#notice').textContent='',3600)}
-const empty=(id=0):Decision=>({id,options:['',''],cells:[['',''],['',''],['','']],answer:'',rule:'',tests:[['','']],approved:false})
-let raw='',source='',page=0,items:Item[]=[],d=empty(),serial=0,filter='All',title='Project brief',notes='',active=0,started=false
-let callback=()=>{}
-const viewNames=['Request','Review','Decision ledger','Final brief']
-const stateIcons=['check-circle-2','circle-help','alert-circle','minus-circle']
-const open=()=>questions(items).filter(it=>!linked(d,it))
-const find=(id:number)=>items.find(i=>i.id===id)!
-const output=()=>brief(title,source,items,d,notes)
-function modal(t:string,body:string,label='Done',fn=()=>{},danger=false){
- callback=fn;dialog.innerHTML=`<div class="row"><h2 id="dt">${t}</h2>${btn('close','<span class="sr">Close</span>','x','ghost')}</div>${body}<div class="end">${label==='Done'?'':btn('close','Cancel','','ghost')}${btn('accept',label,'',danger?'red':'primary')}</div>`
- if(!dialog.open)dialog.showModal();paint()
+const main = $("main"),
+  dialog = $<HTMLDialogElement>("dialog");
+let timer: number;
+function toast(msg: string) {
+  $("#notice").textContent = msg;
+  window.clearTimeout(timer);
+  timer = window.setTimeout(() => ($("#notice").textContent = ""), 3600);
 }
-function help(){
- modal('How BriefReady works',`<ol class="guide"><li><b>Start with one message.</b> Remove private details or try a sample. English phrase rules suggest findings locally.</li><li><b>Check the source.</b> Select a quote to see its context. Mark missed text and add a finding. Only approve work the source supports.</li><li><b>Resolve a decision.</b> Copy questions to your client. Compare two readings of one open item, then record the reply, rule and acceptance test.</li><li><b>Export the brief.</b> Approved work enters the checklist. Unresolved items stay separate. Editing a reply resets its approval.</li></ol><p>Drafts live in this tab only. Download before leaving. A text export is for reference and cannot restore a session.</p>`)
+const empty = (id = 0): Decision => ({
+  id,
+  options: ["", ""],
+  cells: [
+    ["", ""],
+    ["", ""],
+    ["", ""],
+  ],
+  answer: "",
+  rule: "",
+  tests: [["", ""]],
+  approved: false,
+});
+let raw = "",
+  source = "",
+  page = 0,
+  items: Item[] = [],
+  d = empty(),
+  serial = 0,
+  filter = "All",
+  title = "Project brief",
+  notes = "",
+  active = 0,
+  started = false;
+let callback = () => {};
+const viewNames = ["Request", "Review", "Decision ledger", "Final brief"];
+const stateIcons = [
+  "check-circle-2",
+  "circle-help",
+  "alert-circle",
+  "minus-circle",
+];
+const open = () => questions(items).filter((it) => !linked(d, it));
+const find = (id: number) => items.find((i) => i.id === id)!;
+const output = () => brief(title, source, items, d, notes);
+function modal(
+  t: string,
+  body: string,
+  label = "Done",
+  fn = () => {},
+  danger = false,
+) {
+  callback = fn;
+  dialog.innerHTML = `<div class="row"><h2 id="dt">${t}</h2>${btn("close", '<span class="sr">Close</span>', "x", "ghost")}</div>${body}<div class="end">${label === "Done" ? "" : btn("close", "Cancel", "", "ghost")}${btn("accept", label, "", danger ? "red" : "primary")}</div>`;
+  if (!dialog.open) dialog.showModal();
+  paint();
 }
-function draw(p=page,top=false){
- page=p
- $('header').innerHTML=`<div class="shell row"><div class="brand">${logo}BriefReady</div><div class="actions">${btn('help','How it works','circle-help','ghost help')}${btn('reset','New review','plus','outline')}</div></div>`
- main.innerHTML=`<div class="shell"><nav aria-label="Review steps">${viewNames.map((t,i)=>`<button data-action="page:${i}" ${page===i?'aria-current="step"':''} ${!started&&i?'disabled':''}><span>${i+1}</span>${t}</button>`).join('<div></div>')}</nav>${[request,review,ledger,finalView][p]()}</div>`
- paint()
- if(top){window.scrollTo(0,0);$('h1').tabIndex=-1;$('h1').focus({preventScroll:true})}
+function help() {
+  modal(
+    "How BriefReady works",
+    `<ol class="guide"><li><b>Start with one message.</b> Remove private details or try a sample. English phrase rules suggest findings locally.</li><li><b>Check the source.</b> Select a quote to see its context. Mark missed text and add a finding. Only approve work the source supports.</li><li><b>Resolve a decision.</b> Copy questions to your client. Compare two readings of one open item, then record the reply, rule and acceptance test.</li><li><b>Export the brief.</b> Approved work enters the checklist. Unresolved items stay separate. Editing a reply resets its approval.</li></ol><p>Drafts live in this tab only. Download before leaving. A text export is for reference and cannot restore a session.</p>`,
+  );
 }
-function request(){
- return `<section class="intro"><div><h1>Review a client request</h1><p>Turn a rough message into a clear brief, deliverables and client questions.</p></div>${illustration}</section>
- <div class="landing"><section class="paper editor"><div class="row"><label for="raw">Client request</label>${btn('paste','Paste','clipboard-paste','small outline')}</div>
+function draw(p = page, top = false) {
+  page = p;
+  $("header").innerHTML =
+    `<div class="shell row"><div class="brand">${logo}BriefReady</div><div class="actions">${btn("help", "How it works", "circle-help", "ghost help")}${btn("reset", "New review", "plus", "outline")}</div></div>`;
+  main.innerHTML = `<div class="shell"><nav aria-label="Review steps">${viewNames.map((t, i) => `<button data-action="page:${i}" ${page === i ? 'aria-current="step"' : ""} ${!started && i ? "disabled" : ""}><span>${i + 1}</span>${t}</button>`).join("<div></div>")}</nav>${[request, review, ledger, finalView][p]()}</div>`;
+  paint();
+  if (top) {
+    window.scrollTo(0, 0);
+    $("h1").tabIndex = -1;
+    $("h1").focus({ preventScroll: true });
+  }
+}
+function request() {
+  return `<section class="intro"><div><h1>Review a client request</h1><p>Turn a rough message into a clear brief, deliverables and client questions.</p></div>${illustration}</section>
+ <div class="landing"><section class="paper editor"><div class="row"><label for="raw">Client request</label>${btn("paste", "Paste", "clipboard-paste", "small outline")}</div>
  <textarea id="raw" aria-describedby="count" placeholder="Paste a client email, chat or project description here…" maxlength="10000" spellcheck="false">${e(raw)}</textarea>
- <div class="row count"><span id="count">${raw.length.toLocaleString('en-US')} / 10,000 characters</span>${btn('clear','Clear','x','ghost small','',!raw)}</div>
- <div class="row bottom">${btn('manual','Manual review','file-pen-line','ghost','',!raw.trim())}${btn('analyse',started&&raw===source?'Back to review':'Review request','','primary','arrow-right',!raw.trim())}</div></section>
- <aside class="samples"><h2>Try an example</h2><p>Load a sample request to explore the workflow.</p>${examples.map(([t,sub],i)=>btn('sample:'+i,`<span class="tile t${i}">${ic(['vote','store','camera','calendar-days'][i])}</span><span><b>${t}</b><small>${sub}</small></span>`,'','sample','chevron-right')).join('')}</aside></div>
- <div class="privacy">${ic('lock-keyhole')}<span>Processed in your browser. Your text stays on this device and clears when you close the tab.</span></div>`
+ <div class="row count"><span id="count">${raw.length.toLocaleString("en-US")} / 10,000 characters</span>${btn("clear", "Clear", "x", "ghost small", "", !raw)}</div>
+ <div class="row bottom">${btn("manual", "Manual review", "file-pen-line", "ghost", "", !raw.trim())}${btn("analyse", started && raw === source ? "Back to review" : "Review request", "", "primary", "arrow-right", !raw.trim())}</div></section>
+ <aside class="samples"><h2>Try an example</h2><p>Load a sample request to explore the workflow.</p>${examples.map(([t, sub], i) => btn("sample:" + i, `<span class="tile t${i}">${ic(["vote", "store", "camera", "calendar-days"][i])}</span><span><b>${t}</b><small>${sub}</small></span>`, "", "sample", "chevron-right")).join("")}</aside></div>
+ <div class="privacy">${ic("lock-keyhole")}<span>Processed in your browser. Your text stays on this device and clears when you close the tab.</span></div>`;
 }
-function heading(t:string,sub:string,actions=''){return `<div class="row heading"><div><h1>${t}</h1><p>${sub}</p></div><div class="actions">${actions}</div></div>`}
-function badge(st:State){return `<span class="badge ${st}">${ic(stateIcons[states.indexOf(st)])}${st}</span>`}
-function original(){
- const it=find(active)
- if(!it||!valid(it,source))return e(source)
- return e(source.slice(0,it.start))+'<mark>'+e(it.quote)+'</mark>'+e(source.slice(it.start+it.quote.length))
+function heading(t: string, sub: string, actions = "") {
+  return `<div class="row heading"><div><h1>${t}</h1><p>${sub}</p></div><div class="actions">${actions}</div></div>`;
 }
-function card(i:Item){
- const ok=i.approved||linked(d,i)
- return `<article id="card${i.id}" class="finding ${i.id===active?'selected':''}"><div class="row">${badge(i.state)}<div class="actions">${ok?'<small class="ok">Approved</small>':''}${btn('edit:'+i.id,'Edit','pen-line','ghost small')}</div></div>
- <h3>${e(i.text)}</h3>${i.quote?btn('quote:'+i.id,e(i.quote),'quote','quote'):'<small>No source phrase</small>'}
- ${i.question?`<p>${e(i.question)}</p>`:''}
- ${i.state==='Excluded'?'':`<div class="end">${i.state==='Confirmed'?btn('approve:'+i.id,ok?'Undo approval':'Approve',ok?'undo-2':'check',ok?'ghost small':'outline small'):btn('resolve:'+i.id,d.id===i.id?'Open decision':'Compare readings','git-branch','outline small')}</div>`}</article>`
+function badge(st: State) {
+  return `<span class="badge ${st}">${ic(stateIcons[states.indexOf(st)])}${st}</span>`;
 }
-function review(){
- const qs=open()
- return heading('Review findings','Check each phrase against the source before approving.',btn('page:3','Preview brief','file-text','outline')+btn('page:2','Decision ledger','','primary','arrow-right'))+
- `<div class="workspace"><div class="side"><section class="paper pad sourcebox"><div class="row"><h2>Original request</h2>${btn('page:0','Edit','pen-line','small ghost')}</div>
- <div id="source" tabindex="0">${original()}</div><small>Select text to link it to a new finding.</small>${btn('add','Add finding','plus','outline full')}</section>
- <section class="paper pad"><div class="row"><h2>Client questions</h2>${btn('copyQ','Copy','copy','small ghost','',!qs.length)}</div><ol class="questions">${qs.map((i,j)=>`<li>${e(i.question)}<div class="actions">${btn('resolve:'+i.id,'Record reply','','small ghost')}${j?btn('up:'+i.id,'Move up','arrow-up','small ghost'):''}</div></li>`).join('')||'<p>No open questions.</p>'}</ol></section></div>
- <section class="results"><div class="row"><h2>Findings (${items.length})</h2><select id="filter" aria-label="Filter findings">${['All',...states].map(f=>`<option ${filter===f?'selected':''} value="${f}">${f==='All'?'All findings':f+' ('+items.filter(i=>i.state===f).length+')'}</option>`).join('')}</select></div>
- ${items.filter(i=>filter==='All'||filter===i.state).map(card).join('')||'<p class="paper pad">No findings here. Highlight a phrase in the original request and choose Add finding.</p>'}</section></div>`
+function original() {
+  const it = find(active);
+  if (!it || !valid(it, source)) return e(source);
+  return (
+    e(source.slice(0, it.start)) +
+    "<mark>" +
+    e(it.quote) +
+    "</mark>" +
+    e(source.slice(it.start + it.quote.length))
+  );
 }
-function field(label:string,key:string,val:string,placeholder='',multi=false){
- const attrs=`data-field="${key}" placeholder="${placeholder}"`
- return `<label>${label}${multi?`<textarea ${attrs}>${e(val)}</textarea>`:`<input ${attrs} value="${e(val)}">`}</label>`
+function card(i: Item) {
+  const ok = i.approved || linked(d, i);
+  return `<article id="card${i.id}" class="finding ${i.id === active ? "selected" : ""}"><div class="row">${badge(i.state)}<div class="actions">${ok ? '<small class="ok">Approved</small>' : ""}${btn("edit:" + i.id, "Edit", "pen-line", "ghost small")}</div></div>
+ <h3>${e(i.text)}</h3>${i.quote ? btn("quote:" + i.id, e(i.quote), "quote", "quote") : "<small>No source phrase</small>"}
+ ${i.question ? `<p>${e(i.question)}</p>` : ""}
+ ${i.state === "Excluded" ? "" : `<div class="end">${i.state === "Confirmed" ? btn("approve:" + i.id, ok ? "Undo approval" : "Approve", ok ? "undo-2" : "check", ok ? "ghost small" : "outline small") : btn("resolve:" + i.id, d.id === i.id ? "Open decision" : "Compare readings", "git-branch", "outline small")}</div>`}</article>`;
 }
-function score(){return d.cells.filter(([a,b])=>a.trim()&&b.trim()&&a.trim().toLowerCase()!==b.trim().toLowerCase()).length}
-function ledger(){
- const choices=questions(items)
- const head=heading('Decision ledger','Compare one open question, then record what the client confirmed.',btn('page:1','Review','arrow-left','outline')+btn('page:3','Final brief','','primary','arrow-right'))
- if(!choices.length)return head+`<div class="paper pad"><h2>No open decision</h2><p>Mark an item Unclear or Missing to compare possible answers.</p>${btn('page:1','Review findings','arrow-left','outline')}</div>`
- if(!find(d.id))d=empty(choices[0].id)
- const item=find(d.id)
- return head+`<section class="paper pad"><div class="row wrap"><label for="decision">Client question</label><span class="badge Unclear">One active decision</span></div>
- <select id="decision">${choices.map(i=>`<option value="${i.id}" ${i.id===d.id?'selected':''}>${e(i.question)}</option>`).join('')}</select><p>${item.quote?'Source: “'+e(item.quote)+'”':'Missing decision - no source phrase'}</p></section>
+function review() {
+  const qs = open();
+  return (
+    heading(
+      "Review findings",
+      "Check each phrase against the source before approving.",
+      btn("page:3", "Preview brief", "file-text", "outline") +
+        btn("page:2", "Decision ledger", "", "primary", "arrow-right"),
+    ) +
+    `<div class="workspace"><div class="side"><section class="paper pad sourcebox"><div class="row"><h2>Original request</h2>${btn("page:0", "Edit", "pen-line", "small ghost")}</div>
+ <div id="source" tabindex="0">${original()}</div><small>Select text to link it to a new finding.</small>${btn("add", "Add finding", "plus", "outline full")}</section>
+ <section class="paper pad"><div class="row"><h2>Client questions</h2>${btn("copyQ", "Copy", "copy", "small ghost", "", !qs.length)}</div><ol class="questions">${qs.map((i, j) => `<li>${e(i.question)}<div class="actions">${btn("resolve:" + i.id, "Record reply", "", "small ghost")}${j ? btn("up:" + i.id, "Move up", "arrow-up", "small ghost") : ""}</div></li>`).join("") || "<p>No open questions.</p>"}</ol></section></div>
+ <section class="results"><div class="row"><h2>Findings (${items.length})</h2><select id="filter" aria-label="Filter findings">${["All", ...states].map((f) => `<option ${filter === f ? "selected" : ""} value="${f}">${f === "All" ? "All findings" : f + " (" + items.filter((i) => i.state === f).length + ")"}</option>`).join("")}</select></div>
+ ${
+   items
+     .filter((i) => filter === "All" || filter === i.state)
+     .map(card)
+     .join("") ||
+   '<p class="paper pad">No findings here. Highlight a phrase in the original request and choose Add finding.</p>'
+ }</section></div>`
+  );
+}
+function field(
+  label: string,
+  key: string,
+  val: string,
+  placeholder = "",
+  multi = false,
+) {
+  const attrs = `data-field="${key}" placeholder="${placeholder}"`;
+  return `<label>${label}${multi ? `<textarea ${attrs}>${e(val)}</textarea>` : `<input ${attrs} value="${e(val)}">`}</label>`;
+}
+function score() {
+  return d.cells.filter(
+    ([a, b]) =>
+      a.trim() && b.trim() && a.trim().toLowerCase() !== b.trim().toLowerCase(),
+  ).length;
+}
+function ledger() {
+  const choices = questions(items);
+  const head = heading(
+    "Decision ledger",
+    "Compare one open question, then record what the client confirmed.",
+    btn("page:1", "Review", "arrow-left", "outline") +
+      btn("page:3", "Final brief", "", "primary", "arrow-right"),
+  );
+  if (!choices.length)
+    return (
+      head +
+      `<div class="paper pad"><h2>No open decision</h2><p>Mark an item Unclear or Missing to compare possible answers.</p>${btn("page:1", "Review findings", "arrow-left", "outline")}</div>`
+    );
+  if (!find(d.id)) d = empty(choices[0].id);
+  const item = find(d.id);
+  return (
+    head +
+    `<section class="paper pad"><div class="row wrap"><label for="decision">Client question</label><span class="badge Unclear">One active decision</span></div>
+ <select id="decision">${choices.map((i) => `<option value="${i.id}" ${i.id === d.id ? "selected" : ""}>${e(i.question)}</option>`).join("")}</select><p>${item.quote ? "Source: “" + e(item.quote) + "”" : "Missing decision - no source phrase"}</p></section>
  <div class="two"><section class="paper pad"><div class="row wrap"><h2>Compare readings</h2><span id="score">${score()} / 3 differ</span></div><p>These are hypotheses. Only a confirmed reply can enter the brief.</p>
- <div class="pair">${d.options.map((v,j)=>field('Reading '+(j?'B':'A'),'options:'+j,v,'Possible answer')).join('')}</div>
- ${d.cells.map((row,i)=>`<h3>${['User action','Stored data','Outside dependency'][i]}</h3><div class="pair">${row.map((v,j)=>field('Reading '+(j?'B':'A'),'cells:'+i+':'+j,v,'Describe impact')).join('')}</div>`).join('')}
- <p>Each row with two different entries adds one point. Use your judgement to reorder the questions.</p>${btn('first','Move question to top','arrow-up','outline')}</section>
+ <div class="pair">${d.options.map((v, j) => field("Reading " + (j ? "B" : "A"), "options:" + j, v, "Possible answer")).join("")}</div>
+ ${d.cells.map((row, i) => `<h3>${["User action", "Stored data", "Outside dependency"][i]}</h3><div class="pair">${row.map((v, j) => field("Reading " + (j ? "B" : "A"), "cells:" + i + ":" + j, v, "Describe impact")).join("")}</div>`).join("")}
+ <p>Each row with two different entries adds one point. Use your judgement to reorder the questions.</p>${btn("first", "Move question to top", "arrow-up", "outline")}</section>
  <section class="paper pad form"><h2>Record the decision</h2>
- ${field('Client reply','answer',d.answer,'Paste the exact answer',true)}
- ${field('Agreed requirement','rule',d.rule,'What must the build do?',true)}
- <h2>Acceptance tests</h2>${d.tests.map(([a,b],j)=>`<div class="test"><div class="row"><b>Test ${j+1}</b>${j?btn('rmtest:'+j,'Remove','x','ghost small'):''}</div>${field('When','tests:'+j+':0',a,'Action or condition')}${field('Expected result','tests:'+j+':1',b,'Observable outcome')}</div>`).join('')}
- ${btn('test','Add test','plus','ghost')}<div class="approval">${decisionStatus()}</div></section></div>`
+ ${field("Client reply", "answer", d.answer, "Paste the exact answer", true)}
+ ${field("Agreed requirement", "rule", d.rule, "What must the build do?", true)}
+ <h2>Acceptance tests</h2>${d.tests.map(([a, b], j) => `<div class="test"><div class="row"><b>Test ${j + 1}</b>${j ? btn("rmtest:" + j, "Remove", "x", "ghost small") : ""}</div>${field("When", "tests:" + j + ":0", a, "Action or condition")}${field("Expected result", "tests:" + j + ":1", b, "Observable outcome")}</div>`).join("")}
+ ${btn("test", "Add test", "plus", "ghost")}<div class="approval">${decisionStatus()}</div></section></div>`
+  );
 }
-function decisionStatus(){return d.approved?btn('unapprove','Approved - reopen','check-check','outline full'):btn('sign','Approve decision and tests','check','primary full')}
-function finalView(){
- return heading('Final brief','Edit the title and notes here. Revise linked items in Review.',btn('copy','Copy brief','copy','outline')+btn('download','Download .txt','download','primary'))+
- `<div class="workspace"><div class="side"><section class="paper pad form"><h2>Brief details</h2>${field('Project name','title',title)}${field('Overview / notes','notes',notes,'Add context for your client',true)}${btn('page:1','Edit findings','file-pen-line','outline full')}${btn('page:2','Edit decision','git-branch','outline full')}</section><p>Only approved requirements appear in the checklist. Open items stay under “To be confirmed”. Save a copy before closing this tab.</p></div><section class="paper pad"><div class="row"><h2>Export preview</h2>${ic('file-check-2')}</div><pre id="preview">${e(output())}</pre></section></div>`
+function decisionStatus() {
+  return d.approved
+    ? btn("unapprove", "Approved - reopen", "check-check", "outline full")
+    : btn("sign", "Approve decision and tests", "check", "primary full");
+}
+function finalView() {
+  return (
+    heading(
+      "Final brief",
+      "Edit the title and notes here. Revise linked items in Review.",
+      btn("copy", "Copy brief", "copy", "outline") +
+        btn("download", "Download .txt", "download", "primary"),
+    ) +
+    `<div class="workspace"><div class="side"><section class="paper pad form"><h2>Brief details</h2>${field("Project name", "title", title)}${field("Overview / notes", "notes", notes, "Add context for your client", true)}${btn("page:1", "Edit findings", "file-pen-line", "outline full")}${btn("page:2", "Edit decision", "git-branch", "outline full")}</section><p>Only approved requirements appear in the checklist. Open items stay under “To be confirmed”. Save a copy before closing this tab.</p></div><section class="paper pad"><div class="row"><h2>Export preview</h2>${ic("file-check-2")}</div><pre id="preview">${e(output())}</pre></section></div>`
+  );
 }
 
-
-function reset(){
- source=raw=notes='';title='Project brief';items=[];started=false;active=0;filter='All';d=empty();draw(0,true)
+function reset() {
+  source = raw = notes = "";
+  title = "Project brief";
+  items = [];
+  started = false;
+  active = 0;
+  filter = "All";
+  d = empty();
+  draw(0, true);
 }
-function load(manual:boolean){
- if(!raw.trim())return
- if(started&&source===raw&&!manual)return draw(1,true)
- const run=()=>{if(started){title='Project brief';notes=''} source=raw;items=manual?[]:analyse(raw);serial=items.length;active=0;filter='All';d=empty();started=true;draw(1,true)}
- if(started)modal('Replace this review?','<p>The new review will clear the existing findings, approvals and ledger. Download the current brief first if you need a copy.</p>','Replace review',run,true)
- else run()
+function load(manual: boolean) {
+  if (!raw.trim()) return;
+  if (started && source === raw && !manual) return draw(1, true);
+  const run = () => {
+    if (started) {
+      title = "Project brief";
+      notes = "";
+    }
+    source = raw;
+    items = manual ? [] : analyse(raw);
+    serial = items.length;
+    active = 0;
+    filter = "All";
+    d = empty();
+    started = true;
+    draw(1, true);
+  };
+  if (started)
+    modal(
+      "Replace this review?",
+      "<p>The new review will clear the existing findings, approvals and ledger. Download the current brief first if you need a copy.</p>",
+      "Replace review",
+      run,
+      true,
+    );
+  else run();
 }
-function choose(id:number){
- const run=()=>{if(d.id!==id)d=empty(id);draw(2,true)}
- if(id!==d.id&&(d.answer||d.rule||d.options.some(Boolean)||d.cells.flat().some(Boolean)||d.tests.flat().some(Boolean))){
- if(page===2)$('#decision').setAttribute('aria-label','Current decision')
- if(page===2)$<HTMLSelectElement>('#decision').value=String(d.id)
- modal('Replace active decision?','<p>Only one decision can be stored in this version. Switching will discard its comparison, answer and tests and reopen the previous question.</p>','Switch decision',run,true)
- }else run()
+function choose(id: number) {
+  const run = () => {
+    if (d.id !== id) d = empty(id);
+    draw(2, true);
+  };
+  if (
+    id !== d.id &&
+    (d.answer ||
+      d.rule ||
+      d.options.some(Boolean) ||
+      d.cells.flat().some(Boolean) ||
+      d.tests.flat().some(Boolean))
+  ) {
+    if (page === 2) $<HTMLSelectElement>("#decision").value = String(d.id);
+    modal(
+      "Replace active decision?",
+      "<p>Only one decision can be stored in this version. Switching will discard its comparison, answer and tests and reopen the previous question.</p>",
+      "Switch decision",
+      run,
+      true,
+    );
+  } else run();
 }
-function edit(id:number){
- const old=find(id),sel=window.getSelection()
- let selected='',offset=-1
- if(!old&&sel&&sel.rangeCount&&$('#source').contains(sel.getRangeAt(0).commonAncestorContainer)){
-  const r=sel.getRangeAt(0),before=r.cloneRange()
-  before.selectNodeContents($('#source'));before.setEnd(r.startContainer,r.startOffset)
-  selected=r.toString();offset=before.toString().length
- }
- const st=old?.state||(selected?'Confirmed':'Missing')
- modal(old?'Edit finding':'Add finding',`<div class="form"><label>Classification<select id="state">${states.map(k=>`<option ${k===st?'selected':''}>${k}</option>`).join('')}</select></label>
- ${field('Description','desc',old?.text??selected,'Describe this item',true)}
- ${field('Exact source phrase','phrase',old?.quote??selected,'Required for confirmed or excluded items')}
+function edit(id: number) {
+  const old = find(id),
+    sel = window.getSelection();
+  let selected = "",
+    offset = -1;
+  if (
+    !old &&
+    sel &&
+    sel.rangeCount &&
+    $("#source").contains(sel.getRangeAt(0).commonAncestorContainer)
+  ) {
+    const r = sel.getRangeAt(0),
+      before = r.cloneRange();
+    before.selectNodeContents($("#source"));
+    before.setEnd(r.startContainer, r.startOffset);
+    selected = r.toString();
+    offset = before.toString().length;
+  }
+  const st = old?.state || (selected ? "Confirmed" : "Missing");
+  modal(
+    old ? "Edit finding" : "Add finding",
+    `<div class="form"><label>Classification<select id="state">${states.map((k) => `<option ${k === st ? "selected" : ""}>${k}</option>`).join("")}</select></label>
+ ${field("Description", "desc", old?.text ?? selected, "Describe this item", true)}
+ ${field("Exact source phrase", "phrase", old?.quote ?? selected, "Required for confirmed or excluded items")}
  <label id="occ" hidden>Occurrence<select id="position"></select></label>
- <div id="questionWrap">${field('Client question','ask',old?.question||'','What needs clarification?')}</div>
+ <div id="questionWrap">${field("Client question", "ask", old?.question || "", "What needs clarification?")}</div>
  <small>Edits reset approval. Changing a linked finding clears its decision and tests.</small><div role="alert" id="err"></div></div>
- ${old?btn('remove:'+id,'Remove finding','trash-2','ghost danger'):''}`,'Save finding',()=>{
-  const state=$<HTMLSelectElement>('#state').value as State,text=val('desc').trim(),quote=state==='Missing'?'':val('phrase'),start=quote?Number($<HTMLSelectElement>('#position').value||'-1'):-1
-  const question=['Unclear','Missing'].includes(state)?val('ask').trim():''
-  const error=!text?'Enter a description.':state!=='Missing'&&(!quote.trim()||start<0)?'Use an exact phrase from the original request.':(state==='Unclear'||state==='Missing')&&!question?'Enter a question for the client.':''
-  if(error){$('#err').textContent=error;return}
-  const it:Item={id:id||++serial,text,state,question,quote,start,rank:old?.rank??3,approved:false,category:old?.category||'Deliverable',manual:true}
-  if(old)items[items.indexOf(old)]=it;else items.push(it)
-  if(d.id===id)d=empty()
-  filter='All';active=it.id;dialog.close();draw();$('#card'+it.id).scrollIntoView({block:'nearest'})
- })
- function val(k:string){return $<HTMLInputElement>('[data-field="'+k+'"]').value}
- function refresh(){
-  const q=val('phrase'),k=$<HTMLSelectElement>('#state').value
-  $('[data-field="phrase"]').parentElement!.hidden=k==='Missing'
-  $('#questionWrap').hidden=!['Unclear','Missing'].includes(k)
-  const matches:number[]=[]
-  if(q.trim())for(let at=source.indexOf(q);at>=0;at=source.indexOf(q,at+1))matches.push(at)
-  $('#position').innerHTML=matches.map((v,j)=>`<option value="${v}" ${v===(old?.start??offset)?'selected':''}>${j+1} · …${e(source.slice(Math.max(0,v-14),v+Math.min(q.length,32)+10))}…</option>`).join('')
-  $('#occ').hidden=matches.length<2||k==='Missing'
- }
- $('#state').onchange=refresh;$('[data-field="phrase"]').oninput=refresh;refresh()
+ ${old ? btn("remove:" + id, "Remove finding", "trash-2", "ghost danger") : ""}`,
+    "Save finding",
+    () => {
+      const state = $<HTMLSelectElement>("#state").value as State,
+        text = val("desc").trim(),
+        quote = state === "Missing" ? "" : val("phrase"),
+        start = quote
+          ? Number($<HTMLSelectElement>("#position").value || "-1")
+          : -1;
+      const question = ["Unclear", "Missing"].includes(state)
+        ? val("ask").trim()
+        : "";
+      const error = !text
+        ? "Enter a description."
+        : state !== "Missing" && (!quote.trim() || start < 0)
+          ? "Use an exact phrase from the original request."
+          : (state === "Unclear" || state === "Missing") && !question
+            ? "Enter a question for the client."
+            : "";
+      if (error) {
+        $("#err").textContent = error;
+        return;
+      }
+      const it: Item = {
+        id: id || ++serial,
+        text,
+        state,
+        question,
+        quote,
+        start,
+        rank: old?.rank ?? 3,
+        approved: false,
+        category: old?.category || "Deliverable",
+        manual: true,
+      };
+      if (old) items[items.indexOf(old)] = it;
+      else items.push(it);
+      if (d.id === id) d = empty();
+      filter = "All";
+      active = it.id;
+      dialog.close();
+      draw();
+      $("#card" + it.id).scrollIntoView({ block: "nearest" });
+    },
+  );
+  function val(k: string) {
+    return $<HTMLInputElement>('[data-field="' + k + '"]').value;
+  }
+  function refresh() {
+    const q = val("phrase"),
+      k = $<HTMLSelectElement>("#state").value;
+    $('[data-field="phrase"]').parentElement!.hidden = k === "Missing";
+    $("#questionWrap").hidden = !["Unclear", "Missing"].includes(k);
+    const matches: number[] = [];
+    if (q.trim())
+      for (let at = source.indexOf(q); at >= 0; at = source.indexOf(q, at + 1))
+        matches.push(at);
+    $("#position").innerHTML = matches
+      .map(
+        (v, j) =>
+          `<option value="${v}" ${v === (old?.start ?? offset) ? "selected" : ""}>${j + 1} · …${e(source.slice(Math.max(0, v - 14), v + Math.min(q.length, 32) + 10))}…</option>`,
+      )
+      .join("");
+    $("#occ").hidden = matches.length < 2 || k === "Missing";
+  }
+  $("#state").onchange = refresh;
+  $('[data-field="phrase"]').oninput = refresh;
+  refresh();
 }
-async function copy(text:string){
- try{await navigator.clipboard.writeText(text);toast('Copied to clipboard')}
- catch{modal('Copy manually',`<textarea readonly id="fallback">${e(text)}</textarea>`);$<HTMLTextAreaElement>('#fallback').select()}
+async function copy(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("Copied to clipboard");
+  } catch {
+    modal(
+      "Copy manually",
+      `<textarea readonly id="fallback">${e(text)}</textarea>`,
+    );
+    $<HTMLTextAreaElement>("#fallback").select();
+  }
 }
-function updateRaw(){
- const b=$<HTMLTextAreaElement>('#raw');raw=b.value
- $('#count').textContent=raw.length.toLocaleString('en-US')+' / 10,000 characters'
- for(const name of ['clear','analyse','manual'])$<HTMLButtonElement>('[data-action="'+name+'"]').disabled=!raw.trim()
- $('[data-action="analyse"]').firstChild!.nodeValue=started&&raw===source?'Back to review':'Review request'
+function updateRaw() {
+  const b = $<HTMLTextAreaElement>("#raw");
+  raw = b.value;
+  $("#count").textContent =
+    raw.length.toLocaleString("en-US") + " / 10,000 characters";
+  for (const name of ["clear", "analyse", "manual"])
+    $<HTMLButtonElement>('[data-action="' + name + '"]').disabled = !raw.trim();
+  $('[data-action="analyse"]').firstChild!.nodeValue =
+    started && raw === source ? "Back to review" : "Review request";
 }
-function setInput(v:string){if(v.length>10000)return toast('Please shorten this request to 10,000 characters.');$<HTMLTextAreaElement>('#raw').value=v;updateRaw();$('#raw').focus()}
-function invalidate(){if(d.approved){d.approved=false;$('.approval').innerHTML=decisionStatus();paint();toast('Decision reopened. Review and approve again.')}}
-document.addEventListener('input',ev=>{
- const el=ev.target as HTMLInputElement
- if(el.id==='raw'){updateRaw();return}
- if(!el.dataset.field||dialog.open)return
- const [key,i,j]=el.dataset.field.split(':'),v=el.value
- if(page===3){if(key==='title')title=v;else notes=v;$('#preview').textContent=output();return}
- if(page!==2)return
- if(key==='options')d.options[+i]=v
- else if(key==='answer'||key==='rule')d[key]=v
- else if(key==='cells'||key==='tests')d[key][+i][+j]=v
- invalidate();$('#score').textContent=score()+' / 3 differ'
-})
-document.addEventListener('change',ev=>{
- const t=ev.target as HTMLSelectElement
- if(t.id==='filter'){filter=t.value;draw()}
- if(t.id==='decision')choose(+t.value)
-})
-document.addEventListener('click',async ev=>{
- const button=(ev.target as Element).closest<HTMLButtonElement>('[data-action]')
- if(!button||button.disabled)return
- const [key,arg]=button.dataset.action!.split(':'),id=Number(arg)||0,it=find(id)
- switch(key){
- case 'help':help();break
- case 'reset':if(raw||started)modal('Start a new review?','<p>The current request, answers and edits will be cleared from this tab.</p>','Start over',reset,true);else $('#raw').focus();break
- case 'accept':{const fn=callback;if($('#state')&&dialog.open){fn();break}dialog.close();fn();break}
- case 'close':dialog.close();break
- case 'sample':{const run=()=>setInput(examples[id][2]);if(raw.trim()&&!examples.some(a=>a[2]===raw))modal('Replace editor text?','<p>The sample will replace the text in the input.</p>','Load sample',run);else run();break}
- case 'paste':try{const txt=await navigator.clipboard.readText();if(!txt.trim())return toast('Clipboard is empty');if(raw.trim())modal('Replace editor text?','<p>Replace this text with your clipboard contents?</p>','Paste',()=>setInput(txt));else setInput(txt)}catch{$('#raw').focus();toast('Use Ctrl+V or your device’s Paste command in the editor.')}break
- case 'clear':setInput('');break
- case 'manual':case 'analyse':load(key==='manual');break
- case 'page':if(page===0&&id&&source!==raw)modal('Return to the existing review?','<p>Review the edited request with the main button instead to replace your current findings. Returning now discards the input changes.</p>','Discard input changes',()=>{raw=source;draw(id,true)});else draw(id,true);break
- case 'edit':case 'add':edit(id);break
- case 'remove':dialog.close();modal('Remove finding?','<p>This removes the finding and any linked decision from the brief.</p>','Remove',()=>{items=items.filter(i=>i.id!==id);if(d.id===id)d=empty();draw()},true);break
- case 'approve':if(valid(it,source)){it.approved=!it.approved;draw();$('#card'+id+' button[data-action^=approve]').focus({preventScroll:true});toast(it.approved?'Approved for export':'Removed from approved work')}break
- case 'quote':active=id;draw();$('#source mark')?.scrollIntoView({block:'nearest'});break
- case 'resolve':choose(id);break
- case 'copyQ':await copy(open().map((i,j)=>String(j+1)+'. '+i.question).join('\n'));break
- case 'first':case 'up':{const all=questions(items),who=key==='first'?find(d.id):it;const pos=all.indexOf(who);all.splice(pos,1);all.splice(key==='first'?0:Math.max(0,pos-1),0,who);all.forEach((i,j)=>i.rank=j);draw();toast('Question order updated');break}
- case 'test':invalidate();d.tests.push(['','']);draw();$('[data-field="tests:'+(d.tests.length-1)+':0"]').focus();break
- case 'rmtest':invalidate();d.tests.splice(id,1);draw();break
- case 'sign':if(!d.answer.trim()||!d.rule.trim()||!d.tests.every(row=>row.every(s=>s.trim())))return toast('Complete the client reply, requirement and both fields in each test.')
- d.approved=true;draw();toast('Decision approved for export');break
- case 'unapprove':invalidate();break
- case 'copy':await copy(output());break
- case 'download':{const u=URL.createObjectURL(new Blob([output()],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='BriefReady.txt';a.click();window.setTimeout(()=>URL.revokeObjectURL(u),3000);break}
- }
-})
-document.addEventListener('paste',ev=>{
- if(ev.target===$('#raw')&&raw.length+ (ev.clipboardData?.getData('text/plain')||'').length-($<HTMLTextAreaElement>('#raw').selectionEnd-$<HTMLTextAreaElement>('#raw').selectionStart)>10000){
- ev.preventDefault();toast('This paste exceeds 10,000 characters. Split the request first.')}
-})
-window.addEventListener('beforeunload',evt=>{if(started||raw.trim()){evt.preventDefault();evt.returnValue=true}})
-draw()
-
+function setInput(v: string) {
+  if (v.length > 10000)
+    return toast("Please shorten this request to 10,000 characters.");
+  $<HTMLTextAreaElement>("#raw").value = v;
+  updateRaw();
+  $("#raw").focus();
+}
+function invalidate() {
+  if (d.approved) {
+    d.approved = false;
+    $(".approval").innerHTML = decisionStatus();
+    paint();
+    toast("Decision reopened. Review and approve again.");
+  }
+}
+document.addEventListener("input", (ev) => {
+  const el = ev.target as HTMLInputElement;
+  if (el.id === "raw") {
+    updateRaw();
+    return;
+  }
+  if (!el.dataset.field || dialog.open) return;
+  const [key, i, j] = el.dataset.field.split(":"),
+    v = el.value;
+  if (page === 3) {
+    if (key === "title") title = v;
+    else notes = v;
+    $("#preview").textContent = output();
+    return;
+  }
+  if (page !== 2) return;
+  if (key === "options") d.options[+i] = v;
+  else if (key === "answer" || key === "rule") d[key] = v;
+  else if (key === "cells" || key === "tests") d[key][+i][+j] = v;
+  invalidate();
+  $("#score").textContent = score() + " / 3 differ";
+});
+document.addEventListener("change", (ev) => {
+  const t = ev.target as HTMLSelectElement;
+  if (t.id === "filter") {
+    filter = t.value;
+    draw();
+  }
+  if (t.id === "decision") choose(+t.value);
+});
+document.addEventListener("click", async (ev) => {
+  const button = (ev.target as Element).closest<HTMLButtonElement>(
+    "[data-action]",
+  );
+  if (!button || button.disabled) return;
+  const [key, arg] = button.dataset.action!.split(":"),
+    id = Number(arg) || 0,
+    it = find(id);
+  switch (key) {
+    case "help":
+      help();
+      break;
+    case "reset":
+      if (raw || started)
+        modal(
+          "Start a new review?",
+          "<p>The current request, answers and edits will be cleared from this tab.</p>",
+          "Start over",
+          reset,
+          true,
+        );
+      else $("#raw").focus();
+      break;
+    case "accept": {
+      const fn = callback;
+      if ($("#state") && dialog.open) {
+        fn();
+        break;
+      }
+      dialog.close();
+      fn();
+      break;
+    }
+    case "close":
+      dialog.close();
+      break;
+    case "sample": {
+      const run = () => setInput(examples[id][2]);
+      if (raw.trim() && !examples.some((a) => a[2] === raw))
+        modal(
+          "Replace editor text?",
+          "<p>The sample will replace the text in the input.</p>",
+          "Load sample",
+          run,
+        );
+      else run();
+      break;
+    }
+    case "paste":
+      try {
+        const txt = await navigator.clipboard.readText();
+        if (!txt.trim()) return toast("Clipboard is empty");
+        if (raw.trim())
+          modal(
+            "Replace editor text?",
+            "<p>Replace this text with your clipboard contents?</p>",
+            "Paste",
+            () => setInput(txt),
+          );
+        else setInput(txt);
+      } catch {
+        $("#raw").focus();
+        toast("Use Ctrl+V or your device’s Paste command in the editor.");
+      }
+      break;
+    case "clear":
+      setInput("");
+      break;
+    case "manual":
+    case "analyse":
+      load(key === "manual");
+      break;
+    case "page":
+      if (page === 0 && id && source !== raw)
+        modal(
+          "Return to the existing review?",
+          "<p>Review the edited request with the main button instead to replace your current findings. Returning now discards the input changes.</p>",
+          "Discard input changes",
+          () => {
+            raw = source;
+            draw(id, true);
+          },
+        );
+      else draw(id, true);
+      break;
+    case "edit":
+    case "add":
+      edit(id);
+      break;
+    case "remove":
+      dialog.close();
+      modal(
+        "Remove finding?",
+        "<p>This removes the finding and any linked decision from the brief.</p>",
+        "Remove",
+        () => {
+          items = items.filter((i) => i.id !== id);
+          if (d.id === id) d = empty();
+          draw();
+        },
+        true,
+      );
+      break;
+    case "approve":
+      if (valid(it, source)) {
+        it.approved = !it.approved;
+        draw();
+        $("#card" + id + " button[data-action^=approve]").focus({
+          preventScroll: true,
+        });
+        toast(
+          it.approved ? "Approved for export" : "Removed from approved work",
+        );
+      }
+      break;
+    case "quote":
+      active = id;
+      draw();
+      $("#source mark")?.scrollIntoView({ block: "nearest" });
+      break;
+    case "resolve":
+      choose(id);
+      break;
+    case "copyQ":
+      await copy(
+        open()
+          .map((i, j) => String(j + 1) + ". " + i.question)
+          .join("\n"),
+      );
+      break;
+    case "first":
+    case "up": {
+      const all = questions(items),
+        who = key === "first" ? find(d.id) : it;
+      const pos = all.indexOf(who);
+      all.splice(pos, 1);
+      all.splice(key === "first" ? 0 : Math.max(0, pos - 1), 0, who);
+      all.forEach((i, j) => (i.rank = j));
+      draw();
+      toast("Question order updated");
+      break;
+    }
+    case "test":
+      invalidate();
+      d.tests.push(["", ""]);
+      draw();
+      $('[data-field="tests:' + (d.tests.length - 1) + ':0"]').focus();
+      break;
+    case "rmtest":
+      invalidate();
+      d.tests.splice(id, 1);
+      draw();
+      break;
+    case "sign":
+      if (
+        !d.answer.trim() ||
+        !d.rule.trim() ||
+        !d.tests.every((row) => row.every((s) => s.trim()))
+      )
+        return toast(
+          "Complete the client reply, requirement and both fields in each test.",
+        );
+      d.approved = true;
+      draw();
+      toast("Decision approved for export");
+      break;
+    case "unapprove":
+      invalidate();
+      break;
+    case "copy":
+      await copy(output());
+      break;
+    case "download": {
+      const u = URL.createObjectURL(
+        new Blob([output()], { type: "text/plain;charset=utf-8" }),
+      );
+      const a = document.createElement("a");
+      a.href = u;
+      a.download = "BriefReady.txt";
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(u), 3000);
+      break;
+    }
+  }
+});
+document.addEventListener("paste", (ev) => {
+  if (
+    ev.target === $("#raw") &&
+    raw.length +
+      (ev.clipboardData?.getData("text/plain") || "").length -
+      ($<HTMLTextAreaElement>("#raw").selectionEnd -
+        $<HTMLTextAreaElement>("#raw").selectionStart) >
+      10000
+  ) {
+    ev.preventDefault();
+    toast("This paste exceeds 10,000 characters. Split the request first.");
+  }
+});
+window.addEventListener("beforeunload", (evt) => {
+  if (started || raw.trim()) {
+    evt.preventDefault();
+    evt.returnValue = true;
+  }
+});
+draw();

@@ -1,26 +1,106 @@
+import { test, expect } from "vitest";
+import { analyse, questions, valid, examples } from "../src/engine";
+const has = (s: string, k: string) => analyse(s).some((i) => i.category === k);
+test.each([
+  "No login",
+  "Without checkout",
+  "Do not add chat",
+  "Don’t include payments",
+  "Skip accounts",
+  "Email is not required",
+  "No customer data",
+  "Avoid registration",
+])("excludes %s", (s) => {
+  expect(has(s, "exclusion")).toBe(true);
+  expect(has(s, "Deliverable")).toBe(false);
+});
+test.each([
+  "Maybe add comments",
+  "Add accounts later",
+  "Optional subscription",
+  "Could we include a feed?",
+  "If possible show more",
+  "We might need video",
+])("optional %s", (s) => {
+  expect(has(s, "optional")).toBe(true);
+  expect(has(s, "Deliverable")).toBe(false);
+});
+test.each(["ASAP", "soon", "quickly", "next week", "urgent"])(
+  "imprecise date %s",
+  (s) => expect(has("Build a form " + s, "date")).toBe(true),
+);
+test.each(["modern", "simple", "nice", "beautiful", "clean"])("style %s", (s) =>
+  expect(has("Design a " + s + " page", "style")).toBe(true),
+);
+test.each([
+  "We will provide images",
+  "We’ll send photos",
+  "Client will supply logos",
+  "I can provide content",
+])("owner %s", (s) => {
+  expect(has(s, "Owner")).toBe(true);
+  expect(has(s, "owner")).toBe(false);
+});
+test.each(examples)("all source spans match for %s", (_, __, s) => {
+  for (const i of analyse(s))
+    if (i.state !== "Missing") expect(valid(i, s)).toBe(true);
+});
+test("same source twice", () =>
+  expect(analyse("Build a page. Build a page.")).toHaveLength(1));
+test("mixed negation", () =>
+  expect(analyse("Build a shop without payments").map((i) => i.state)).toEqual([
+    "Confirmed",
+    "Excluded",
+  ]));
+test("unknown words remain reviewable", () =>
+  expect(has("Zoogle bimple", "scope")).toBe(true));
+test("rank deadline first", () =>
+  expect(questions(analyse("Add a few forms. Deliver ASAP."))[0].category).toBe(
+    "date",
+  ));
+test("only ask for unavailable assets", () =>
+  expect(
+    questions(analyse("Add images. We will supply photos.")).some((i) =>
+      i.question.includes("images"),
+    ),
+  ).toBe(true));
+test("supplied asset", () =>
+  expect(has("Add photos. I will supply photos.", "owner")).toBe(false));
+test("contact routing", () =>
+  expect(has("Add a contact form", "destination")).toBe(true));
+test("explicit delivery date", () =>
+  expect(has("Launch by 22 June", "Deadline")).toBe(true));
+test("recheck quote on source edit", () =>
+  expect(valid(analyse("Create a menu")[0], "New menu")).toBe(false));
+test("scope qualifier remains open", () =>
+  expect(has("Limit purchases to once per week", "identity")).toBe(true));
+test("deduplicate payment questions", () =>
+  expect(
+    questions(analyse("Add checkout. Handle payments.")).filter(
+      (i) => i.category === "payment",
+    ),
+  ).toHaveLength(1));
+test("two different dates", () =>
+  expect(has("Launch 9 July. Launch 10 July.", "date")).toBe(true));
+test("no duplicate owner question", () =>
+  expect(has("Add photos. We’ll send photos.", "owner")).toBe(false));
+test("two clauses", () =>
+  expect(has("Create a home page, no contact form", "exclusion")).toBe(true));
+test("exclude already available assets", () =>
+  expect(has("We already have a logo", "Deliverable")).toBe(false));
 
-import {test,expect} from 'vitest'
-import {analyse,questions,valid,examples} from '../src/engine'
-const has=(s:string,k:string)=>analyse(s).some(i=>i.category===k)
-test.each(['No login','Without checkout','Do not add chat','Don’t include payments','Skip accounts','Email is not required','No customer data','Avoid registration'])('excludes %s',s=>{expect(has(s,'exclusion')).toBe(true);expect(has(s,'Deliverable')).toBe(false)})
-test.each(['Maybe add comments','Add accounts later','Optional subscription','Could we include a feed?','If possible show more','We might need video'])('optional %s',s=>{expect(has(s,'optional')).toBe(true);expect(has(s,'Deliverable')).toBe(false)})
-test.each(['ASAP','soon','quickly','next week','urgent'])('imprecise date %s',s=>expect(has('Build a form '+s,'date')).toBe(true))
-test.each(['modern','simple','nice','beautiful','clean'])('style %s',s=>expect(has('Design a '+s+' page','style')).toBe(true))
-test.each(['We will provide images','We’ll send photos','Client will supply logos','I can provide content'])('owner %s',s=>{expect(has(s,'Owner')).toBe(true);expect(has(s,'owner')).toBe(false)})
-test.each(examples)('all source spans match for %s',(_,__,s)=>{for(const i of analyse(s))if(i.state!=='Missing')expect(valid(i,s)).toBe(true)})
-test('same source twice',()=>expect(analyse('Build a page. Build a page.')).toHaveLength(1))
-test('mixed negation',()=>expect(analyse('Build a shop without payments').map(i=>i.state)).toEqual(['Confirmed','Excluded']))
-test('unknown words remain reviewable',()=>expect(has('Zoogle bimple','scope')).toBe(true))
-test('rank deadline first',()=>expect(questions(analyse('Add a few forms. Deliver ASAP.'))[0].category).toBe('date'))
-test('only ask for unavailable assets',()=>expect(questions(analyse('Add images. We will supply photos.')).some(i=>i.question.includes('images'))).toBe(true))
-test('supplied asset',()=>expect(has('Add photos. I will supply photos.','owner')).toBe(false))
-test('contact routing',()=>expect(has('Add a contact form','destination')).toBe(true))
-test('explicit delivery date',()=>expect(has('Launch by 22 June','Deadline')).toBe(true))
-test('recheck quote on source edit',()=>expect(valid(analyse('Create a menu')[0],'New menu')).toBe(false))
-test('scope qualifier remains open',()=>expect(has('Limit purchases to once per week','identity')).toBe(true))
-test('deduplicate payment questions',()=>expect(questions(analyse('Add checkout. Handle payments.')).filter(i=>i.category==='payment')).toHaveLength(1))
-test('two different dates',()=>expect(has('Launch 9 July. Launch 10 July.','date')).toBe(true))
-test('no duplicate owner question',()=>expect(has('Add photos. We’ll send photos.','owner')).toBe(false))
-test('two clauses',()=>expect(has('Create a home page, no contact form','exclusion')).toBe(true))
-test('exclude already available assets',()=>expect(has('We already have a logo','Deliverable')).toBe(false))
-
+test("one question for conflicting dates", () =>
+  expect(
+    questions(analyse("Build a shop. Launch by Friday. Deadline Monday.")),
+  ).toHaveLength(1));
+test("challenge positive and negative claims", () =>
+  expect(has("Add a blog. No blog.", "conflict")).toBe(true));
+test("with no login", () =>
+  expect(analyse("Build a website with no login").map((i) => i.state)).toEqual([
+    "Confirmed",
+    "Excluded",
+  ]));
+test("do not ask about excluded contact forms", () =>
+  expect(has("No contact form. Build a map.", "destination")).toBe(false));
+test("vague performance alone is not a deliverable", () =>
+  expect(has("It should be fast.", "Deliverable")).toBe(false));

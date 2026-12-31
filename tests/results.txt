@@ -1,0 +1,37 @@
+Build a single FAQ page by 12 May. I will send the copy. 
+ Build a single FAQ page by 12 May | I will send the copy 
+ 1/1 no blocker [] 
+Create a static company website. Include a team page and a map. We will supply all content. Launch by 4 June. 
+ Create a static company website | Include a team page and a map | We will supply all content | Launch by 4 June 
+ 3/3 no blocker [] 
+Design a survey form. Limit responses to one per customer. 
+ Design a survey form | Limit responses to one per customer 
+ 1/1 hit [ 'What identifies a repeat action, and when does the limit reset?' ] 
+Make a coupon page. Visitors can redeem a discount only once. 
+ Make a coupon page | Visitors can redeem a discount 
+ 2/2 hit [ 'What identifies a repeat action, and when does the limit reset?' ] 
+Build a staff directory with profile photos and biographies. 
+ Build a staff directory with profile photos and biographies 
+ 3/3 hit [ 'Who will supply the photos and biographies?' ] 
+Add a product gallery and images to our site. 
+ Add a product gallery and images to our site 
+ 2/2 hit [ 'Who will supply the images?' ] 
+Create a booking page. Launch on 6 March. Launch on 8 March. 
+ Create a booking page 
+ 1/1 hit [ 'Which date applies to each milestone: 6 march, 8 march?' ] 
+We need a mobile app. Due 12/04/2027. Deadline 19/04/2027. 
+ We need a mobile app 
+ 1/1 hit [ 'Which date applies to each milestone: 12/04/2027, 19/04/2027?' ] 
+Build a contest website. No sign-in. Each visitor gets one entry. 
+ Build a contest website | Each visitor gets one entry 
+ 1/1 hit [ 'What identifies a repeat action, and when does the limit reset?' ] 
+Create a landing page. Do not add checkout. Go live soon. 
+ Create a landing page 
+ 1/1 hit [ 'When exactly must the project be delivered?' ] 
+Add a search bar. Add a search bar. We need it ASAP. 
+ Add a search bar 
+ 1/1 hit [ 'When exactly must the project be delivered?' ] 
+Build a help page. <script>alert(1)</script> Launch quickly. 
+ Build a help page 
+ 1/1 hit [ 'When exactly must the project be delivered?' ] 
+{ count: 18, recovered: 18, hits: 10, blockers: 10 }
