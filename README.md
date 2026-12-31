@@ -2,14 +2,16 @@
 
 A local, rule-based review workspace for freelancers and small teams. CodePulse 48, Round 2. CaffeinatedCoder - Pratyaksha Prasad.
 
+[Open BriefReady](https://pratyaksha-prasad.github.io/BriefReady/) · [Round 2 evidence and commitments](ROUND2.md)
+
 ## Try it
-Open the standalone BriefReady.html in Chrome or Edge, or build the source and open dist/index.html. No account, backend or AI key is needed.
+Open the live site or the standalone docs/index.html in Chrome or Edge, or build the source and open dist/index.html. No account, backend or AI key is needed.
 
 1. Paste a request after removing private details, or load Festival voting. Choose Review request.
 2. Select a quote to locate its source. Edit misclassifications. Highlight missed text and choose Add finding. Approve each supported item separately.
-3. Copy the questions or reorder them. On the usage limit, choose Compare readings. Enter two hypotheses and compare actions, data and dependencies. The score counts pairs of different, nonempty strings. Review the differences yourself.
+3. Copy the questions or reorder them. On the usage limit, choose Compare readings. Try two examples or enter two hypotheses and compare actions, data and dependencies. The score counts pairs of different, nonempty strings. Review the differences yourself.
 4. For a synthetic demo, enter "Yes, one vote per ticket" as the reply. Set the agreed requirement to "Allow one vote per ticket across devices". For the test use "a used ticket votes again" and "all tallies remain unchanged". Approve.
-5. Open Final brief. Copy the text or download it. Return to the ledger, change the answer and verify that the old test disappears from the approved export.
+5. Open Final brief. Edit and approve checklist entries here. Copy the text, download it or print to PDF. Return to the ledger, change the answer and verify that the old test disappears from the approved export.
 
 ## Build and test
 Use Node 24 and pnpm 11. Run these from the project folder.
@@ -22,18 +24,19 @@ Use Node 24 and pnpm 11. Run these from the project folder.
     pnpm e2e
     node --experimental-strip-types tests/evaluate.mjs
 
-To use installed Chrome or Edge, set BROWSER_CHANNEL to chrome or msedge before pnpm e2e. The browser tests open the built dist/index.html. Rebuild after changes. The copy test writes a sample to the clipboard. Publish only the contents of dist on a static host. No deployment has been assumed.
+To use installed Chrome or Edge, set BROWSER_CHANNEL to chrome or msedge before pnpm e2e. The browser tests open the built dist/index.html. Rebuild after changes. The copy test writes a sample to the clipboard. GitHub Pages serves docs on main. After rebuilding, copy dist/index.html to docs/index.html before pushing.
 
 ## How it works
+- src/guidance.ts identifies gaps in quote coverage and offers example interpretations and test prompts. These stay separate from client answers.
 - src/engine.ts splits clauses, matches English cues, preserves source offsets, flags missing ownership, uncertainty, exclusions and some conflicts, and builds the export from current approvals.
 - src/main.ts handles the editor, manual findings, quote links, questions, one decision and editable test rows. Each linked approval is removed on edit. Switching decisions requires confirmation if there is entered work.
 - src/style.css and src/art.ts provide the responsive workspace, local fonts and original SVG illustration. Vite bundles the app, styles, fonts and icons into one HTML file.
 - No network service processes requests. Inputs are escaped for display. Content stays in memory unless copied or downloaded. Clear or close the tab to discard it. A downloaded text file is for reading, not restoration.
 
 ## Evaluation
-52 Vitest checks passed and 15 Playwright tests passed in each of Chrome and Edge on Windows. Browser tests include clipboard and file export, manual corrections, reset, approval invalidation, markup handling, a network check and widths of 360, 390, 768 and 1280 CSS pixels.
+58 Vitest checks passed and 18 Playwright tests passed in each of Chrome and Edge on Windows. Browser tests include clipboard and file export, manual corrections, reset, approval invalidation, markup handling, a network check and widths of 360, 390, 768 and 1280 CSS pixels.
 
-The 12 synthetic requests in tests/heldout.json were labelled before engine development. On the initial run 18/18 labelled phrases appeared in confirmed drafts and 10/10 expected blocker categories were in the first two questions. The two clear requests had no automatic questions. See tests/results.txt for the rerun after a fix for repetitive date questions. The test counts phrase containment, not separate tasks, and categories, not question quality. It does not establish semantic accuracy, user satisfaction, or zero unsupported items after human approval. These are synthetic examples, not client data or interviews.
+The 12 synthetic requests in tests/heldout.json were labelled before engine development. On the initial run 18/18 labelled phrases appeared in confirmed drafts and 10/10 expected blocker categories were in the first two questions. The two clear requests had no automatic questions. See tests/results.txt for the latest rerun. The test counts phrase containment, not separate tasks, and categories, not question quality. It does not establish semantic accuracy, user satisfaction, or zero unsupported items after human approval. These are synthetic examples, not client data or interviews.
 
 ## Limitations and differences from the plan
 Rules are narrow English heuristics. They can miss unusual wording, unnamed dependencies, abbreviations, negation and complex date relationships. A single finding may include multiple deliverables. Unclear terms may coexist with a confirmed base requirement. Review every line, including exclusions, before sharing. Text edits and approval are human decisions. Manual review can start from scratch. Drafts are not persistent. Replacing the original request discards the previous review after confirmation. Clipboard restrictions can require manual copying. Static local checks and an editable comparison replace any need for external AI.

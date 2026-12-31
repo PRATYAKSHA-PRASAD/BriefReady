@@ -55,6 +55,7 @@ import {
 } from "./engine";
 import { illustration, logo } from "./art";
 import "./style.css";
+import { suggestion, uncovered } from "./guidance";
 const icons = {
   ArrowRight,
   ArrowLeft,
@@ -223,13 +224,22 @@ function original() {
 }
 function card(i: Item) {
   const ok = i.approved || linked(d, i);
-  return `<article id="card${i.id}" class="finding ${i.id === active ? "selected" : ""}"><div class="row">${badge(i.state)}<div class="actions">${ok ? '<small class="ok">Approved</small>' : ""}${btn("edit:" + i.id, "Edit", "pen-line", "ghost small")}</div></div>
- <h3>${e(i.text)}</h3>${i.quote ? btn("quote:" + i.id, e(i.quote), "quote", "quote") : "<small>No source phrase</small>"}
+  return `<article id="card${i.id}" class="finding ${i.id === active ? "selected" : ""}"><div class="row"><div class="kind">${badge(i.state)}${i.state === "Confirmed" ? `<small>${i.category === "Owner" ? "Responsibility" : i.category === "Deadline" ? "Date" : "Deliverable"}</small>` : ""}</div><div class="actions">${ok ? '<small class="ok">Approved</small>' : ""}${btn("edit:" + i.id, "Edit", "pen-line", "ghost small")}</div></div>
+ ${i.disputed ? "<small>Conflicting wording. Withheld from exclusions.</small>" : ""}<h3>${e(i.text)}</h3>${i.quote ? btn("quote:" + i.id, e(i.quote), "quote", "quote") : "<small>No source phrase</small>"}
  ${i.question ? `<p>${e(i.question)}</p>` : ""}
  ${i.state === "Excluded" ? "" : `<div class="end">${i.state === "Confirmed" ? btn("approve:" + i.id, ok ? "Undo approval" : "Approve", ok ? "undo-2" : "check", ok ? "ghost small" : "outline small") : btn("resolve:" + i.id, d.id === i.id ? "Open decision" : "Compare readings", "git-branch", "outline small")}</div>`}</article>`;
 }
 function review() {
   const qs = open();
+  const missing = uncovered(source, items);
+  const approved = items.filter((i) => i.approved || linked(d, i)).length;
+  const progress = `<div class="progress" aria-label="Findings summary">${states.map((st) => `<button data-action="show:${st}" aria-pressed="${filter === st}" class="badge ${st}">${ic(stateIcons[states.indexOf(st)])}${items.filter((i) => i.state === st).length} ${st}</button>`).join("")}<span>${approved} approved for export</span></div>`;
+  const unmarked = missing.length
+    ? `<details class="unmarked"><summary>${missing.length} unmarked passage${missing.length === 1 ? "" : "s"} to check</summary><p>These words have no linked finding. Choose a passage to add one if needed.</p>${missing
+        .slice(0, 30)
+        .map((g, n) => btn("gap:" + n, e(g.quote), "plus", "quote"))
+        .join("")}</details>`
+    : "";
   return (
     heading(
       "Review findings",
@@ -237,9 +247,10 @@ function review() {
       btn("page:3", "Preview brief", "file-text", "outline") +
         btn("page:2", "Decision ledger", "", "primary", "arrow-right"),
     ) +
-    `<div class="workspace"><div class="side"><section class="paper pad sourcebox"><div class="row"><h2>Original request</h2>${btn("page:0", "Edit", "pen-line", "small ghost")}</div>
- <div id="source" tabindex="0">${original()}</div><small>Select text to link it to a new finding.</small>${btn("add", "Add finding", "plus", "outline full")}</section>
- <section class="paper pad"><div class="row"><h2>Client questions</h2>${btn("copyQ", "Copy", "copy", "small ghost", "", !qs.length)}</div><ol class="questions">${qs.map((i, j) => `<li>${e(i.question)}<div class="actions">${btn("resolve:" + i.id, "Record reply", "", "small ghost")}${j ? btn("up:" + i.id, "Move up", "arrow-up", "small ghost") : ""}</div></li>`).join("") || "<p>No open questions.</p>"}</ol></section></div>
+    progress +
+    `<div class="workspace reviewing"><div class="side"><section class="paper pad sourcebox"><div class="row"><h2>Original request</h2>${btn("page:0", "Edit", "pen-line", "small ghost")}</div>
+ <div id="source" tabindex="0">${original()}</div>${unmarked}<small>Select text to link it to a new finding.</small>${btn("add", "Add finding", "plus", "outline full")}</section>
+ <section class="paper pad askbox"><div class="row"><h2>Client questions</h2>${btn("copyQ", "Copy", "copy", "small ghost", "", !qs.length)}</div><ol class="questions">${qs.map((i, j) => `<li>${e(i.question)}<div class="actions">${btn("resolve:" + i.id, "Record reply", "", "small ghost")}${j ? btn("up:" + i.id, "Move up", "arrow-up", "small ghost") : ""}</div></li>`).join("") || "<p>No open questions.</p>"}</ol></section></div>
  <section class="results"><div class="row"><h2>Findings (${items.length})</h2><select id="filter" aria-label="Filter findings">${["All", ...states].map((f) => `<option ${filter === f ? "selected" : ""} value="${f}">${f === "All" ? "All findings" : f + " (" + items.filter((i) => i.state === f).length + ")"}</option>`).join("")}</select></div>
  ${
    items
@@ -281,35 +292,51 @@ function ledger() {
     );
   if (!find(d.id)) d = empty(choices[0].id);
   const item = find(d.id);
+  const hint = suggestion(item);
+  const fill = hint
+    ? btn("compare", "Try two examples", "lightbulb", "outline small")
+    : "";
+
   return (
     head +
     `<section class="paper pad"><div class="row wrap"><label for="decision">Client question</label><span class="badge Unclear">One active decision</span></div>
  <select id="decision">${choices.map((i) => `<option value="${i.id}" ${i.id === d.id ? "selected" : ""}>${e(i.question)}</option>`).join("")}</select><p>${item.quote ? "Source: “" + e(item.quote) + "”" : "Missing decision - no source phrase"}</p></section>
- <div class="two"><section class="paper pad"><div class="row wrap"><h2>Compare readings</h2><span id="score">${score()} / 3 differ</span></div><p>These are hypotheses. Only a confirmed reply can enter the brief.</p>
+ <div class="two"><section class="paper pad"><div class="row wrap"><h2>Compare readings</h2><span id="score">${score()} / 3 differ</span></div><p>Explore two possibilities before asking the client. These notes never enter the export.</p>${fill}
  <div class="pair">${d.options.map((v, j) => field("Reading " + (j ? "B" : "A"), "options:" + j, v, "Possible answer")).join("")}</div>
  ${d.cells.map((row, i) => `<h3>${["User action", "Stored data", "Outside dependency"][i]}</h3><div class="pair">${row.map((v, j) => field("Reading " + (j ? "B" : "A"), "cells:" + i + ":" + j, v, "Describe impact")).join("")}</div>`).join("")}
  <p>Each row with two different entries adds one point. Use your judgement to reorder the questions.</p>${btn("first", "Move question to top", "arrow-up", "outline")}</section>
  <section class="paper pad form"><h2>Record the decision</h2>
  ${field("Client reply", "answer", d.answer, "Paste the exact answer", true)}
  ${field("Agreed requirement", "rule", d.rule, "What must the build do?", true)}
- <h2>Acceptance tests</h2>${d.tests.map(([a, b], j) => `<div class="test"><div class="row"><b>Test ${j + 1}</b>${j ? btn("rmtest:" + j, "Remove", "x", "ghost small") : ""}</div>${field("When", "tests:" + j + ":0", a, "Action or condition")}${field("Expected result", "tests:" + j + ":1", b, "Observable outcome")}</div>`).join("")}
+ <h2>Acceptance tests</h2>${hint ? `<div class="hint">${ic("lightbulb")}<span>${e(hint.check)}</span></div>` : ""}${d.tests.map(([a, b], j) => `<div class="test"><div class="row"><b>Test ${j + 1}</b>${j ? btn("rmtest:" + j, "Remove", "x", "ghost small") : ""}</div>${field("When", "tests:" + j + ":0", a, "Action or condition")}${field("Expected result", "tests:" + j + ":1", b, "Observable outcome")}</div>`).join("")}
  ${btn("test", "Add test", "plus", "ghost")}<div class="approval">${decisionStatus()}</div></section></div>`
   );
 }
 function decisionStatus() {
   return d.approved
-    ? btn("unapprove", "Approved - reopen", "check-check", "outline full")
+    ? btn("unapprove", "Approved - reopen", "check-check", "outline full") +
+        btn("page:3", "View in final brief", "arrow-right", "primary full")
     : btn("sign", "Approve decision and tests", "check", "primary full");
 }
 function finalView() {
+  const stated = items.filter((i) => i.state === "Confirmed");
+  const checks = stated
+    .map(
+      (i) =>
+        `<div class="quick"><label><input type="checkbox" data-approval="${i.id}" ${i.approved ? "checked" : ""}><span>${e(i.text)}<small>${e(i.quote)}</small></span></label>${btn("edit:" + i.id, "Edit", "pen-line", "ghost small")}</div>`,
+    )
+    .join("");
+  const count = stated.filter((i) => i.approved).length;
+  const reviewList = `<section class="paper pad"><div class="row wrap"><h2>Review for export</h2><small id="approvedCount">${count} / ${stated.length} approved</small></div><p>Tick each source-backed item you approve. Unchecked items stay open.</p>${checks || "<p>No confirmed items yet.</p>"}${d.approved ? `<div class="hint">${ic("check-circle-2")}<span>Approved decision: ${e(d.rule)}</span></div>` : ""}${btn("page:1", "Edit findings", "file-pen-line", "outline full")}${btn("page:2", "Edit decision", "git-branch", "ghost full")}</section>`;
+
   return (
     heading(
       "Final brief",
-      "Edit the title and notes here. Revise linked items in Review.",
+      "Check the approved work and open questions before sharing.",
       btn("copy", "Copy brief", "copy", "outline") +
         btn("download", "Download .txt", "download", "primary"),
     ) +
-    `<div class="workspace"><div class="side"><section class="paper pad form"><h2>Brief details</h2>${field("Project name", "title", title)}${field("Overview / notes", "notes", notes, "Add context for your client", true)}${btn("page:1", "Edit findings", "file-pen-line", "outline full")}${btn("page:2", "Edit decision", "git-branch", "outline full")}</section><p>Only approved requirements appear in the checklist. Open items stay under “To be confirmed”. Save a copy before closing this tab.</p></div><section class="paper pad"><div class="row"><h2>Export preview</h2>${ic("file-check-2")}</div><pre id="preview">${e(output())}</pre></section></div>`
+    `<div class="workspace"><div class="side"><section class="paper pad form"><h2>Brief details</h2>${field("Project name", "title", title)}${field("Overview / notes", "notes", notes, "Add context for your client", true)}</section>${reviewList}<p>Save a copy before closing this tab. Drafts are held in memory.</p></div><section class="paper pad"><div class="row"><h2>Export preview</h2>${btn("print", "Print / PDF", "file-text", "outline small")}</div><pre id="preview">${e(output())}</pre></section></div>`
   );
 }
 
@@ -373,7 +400,7 @@ function choose(id: number) {
     );
   } else run();
 }
-function edit(id: number) {
+function edit(id: number, gap?: { start: number; quote: string }) {
   const old = find(id),
     sel = window.getSelection();
   let selected = "",
@@ -391,12 +418,17 @@ function edit(id: number) {
     selected = r.toString();
     offset = before.toString().length;
   }
+  if (gap) {
+    selected = gap.quote;
+    offset = gap.start;
+  }
   const st = old?.state || (selected ? "Confirmed" : "Missing");
   modal(
     old ? "Edit finding" : "Add finding",
     `<div class="form"><label>Classification<select id="state">${states.map((k) => `<option ${k === st ? "selected" : ""}>${k}</option>`).join("")}</select></label>
+ <label id="kindWrap">Export section<select id="kind">${["Deliverable", "Owner", "Deadline"].map((k) => `<option value="${k}" ${old?.category === k ? "selected" : ""}>${k === "Owner" ? "Responsibility" : k}</option>`).join("")}</select></label>
  ${field("Description", "desc", old?.text ?? selected, "Describe this item", true)}
- ${field("Exact source phrase", "phrase", old?.quote ?? selected, "Required for confirmed or excluded items")}
+ ${field("Exact source phrase", "phrase", old?.quote ?? selected, "Copy the exact words from the request", true)}
  <label id="occ" hidden>Occurrence<select id="position"></select></label>
  <div id="questionWrap">${field("Client question", "ask", old?.question || "", "What needs clarification?")}</div>
  <small>Edits reset approval. Changing a linked finding clears its decision and tests.</small><div role="alert" id="err"></div></div>
@@ -432,7 +464,10 @@ function edit(id: number) {
         start,
         rank: old?.rank ?? 3,
         approved: false,
-        category: old?.category || "Deliverable",
+        category:
+          state === "Confirmed"
+            ? $<HTMLSelectElement>("#kind").value
+            : old?.category || "manual",
         manual: true,
       };
       if (old) items[items.indexOf(old)] = it;
@@ -442,7 +477,7 @@ function edit(id: number) {
       active = it.id;
       dialog.close();
       draw();
-      $("#card" + it.id).scrollIntoView({ block: "nearest" });
+      $("#card" + it.id)?.scrollIntoView({ block: "nearest" });
     },
   );
   function val(k: string) {
@@ -452,6 +487,7 @@ function edit(id: number) {
     const q = val("phrase"),
       k = $<HTMLSelectElement>("#state").value;
     $('[data-field="phrase"]').parentElement!.hidden = k === "Missing";
+    $("#kindWrap").hidden = k !== "Confirmed";
     $("#questionWrap").hidden = !["Unclear", "Missing"].includes(k);
     const matches: number[] = [];
     if (q.trim())
@@ -530,6 +566,17 @@ document.addEventListener("input", (ev) => {
 });
 document.addEventListener("change", (ev) => {
   const t = ev.target as HTMLSelectElement;
+  if (t.dataset.approval) {
+    const i = find(Number(t.dataset.approval));
+    i.approved = valid(i, source) && (t as unknown as HTMLInputElement).checked;
+    const all = items.filter((item) => item.state === "Confirmed");
+    $("#approvedCount").textContent =
+      all.filter((item) => item.approved).length +
+      " / " +
+      all.length +
+      " approved";
+    $("#preview").textContent = output();
+  }
   if (t.id === "filter") {
     filter = t.value;
     draw();
@@ -545,6 +592,37 @@ document.addEventListener("click", async (ev) => {
     id = Number(arg) || 0,
     it = find(id);
   switch (key) {
+    case "print":
+      window.print();
+      break;
+    case "gap":
+      edit(0, uncovered(source, items)[id]);
+      break;
+    case "show":
+      filter = filter === arg ? "All" : arg;
+      draw();
+      if (innerWidth <= 800) $(".results").scrollIntoView();
+      break;
+    case "compare": {
+      const hint = suggestion(find(d.id));
+      if (!hint) break;
+      const apply = () => {
+        d.options = hint.names;
+        d.cells = hint.rows;
+        d.approved = false;
+        draw();
+        toast("Illustrative comparison only. Check each assumption.");
+      };
+      if (d.options.some(Boolean) || d.cells.flat().some(Boolean) || d.approved)
+        modal(
+          "Replace comparison?",
+          "<p>Example readings will replace the comparison and reset approval. The reply and tests stay in place.</p>",
+          "Replace comparison",
+          apply,
+        );
+      else apply();
+      break;
+    }
     case "help":
       help();
       break;
@@ -668,9 +746,13 @@ document.addEventListener("click", async (ev) => {
       break;
     case "first":
     case "up": {
-      const all = questions(items),
+      const all = open(),
         who = key === "first" ? find(d.id) : it;
       const pos = all.indexOf(who);
+      if (pos < 0) {
+        toast("Reopen the decision to rank this question.");
+        break;
+      }
       all.splice(pos, 1);
       all.splice(key === "first" ? 0 : Math.max(0, pos - 1), 0, who);
       all.forEach((i, j) => (i.rank = j));

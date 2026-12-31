@@ -174,3 +174,41 @@ test("choose a sample from keyboard and use the help dialog", async ({
   await act(p, "sample:1").press("Enter");
   await expect(p.locator("#raw")).toHaveValue(/online store/);
 });
+test("illustrative comparison cannot answer for the client", async ({
+  page: p,
+}) => {
+  await start(p);
+  await act(p, "resolve:4").click();
+  await act(p, "compare").click();
+  await expect(p.locator("#score")).toHaveText("3 / 3 differ");
+  await expect(field(p, "answer")).toHaveValue("");
+  await act(p, "page:3").click();
+  await expect(p.locator("pre")).not.toContainText("Per ticket");
+});
+test("approve and edit directly from export", async ({ page: p }) => {
+  await start(p);
+  await act(p, "page:3").click();
+  await p.locator("[data-approval]").first().check();
+  await expect(p.locator("pre")).toContainText("[ ] Build a festival page");
+  await act(p, "edit:1").click();
+  await field(p, "desc").fill("Festival page");
+  await act(p, "accept").click();
+  await expect(p.locator("[data-approval]").first()).not.toBeChecked();
+  await expect(p.locator("pre")).toContainText(
+    "Festival page (awaiting review)",
+  );
+  await p.emulateMedia({ media: "print" });
+  await expect(p.locator("#preview")).toBeVisible();
+  await expect(p.locator(".side")).toBeHidden();
+});
+test("unmarked passage can be reviewed without retyping", async ({
+  page: p,
+}) => {
+  await p.locator("#raw").fill("Build a store. The sky is blue.");
+  await act(p, "analyse").click();
+  await act(p, "show:Confirmed").click();
+  await expect(p.locator("#filter")).toHaveValue("Confirmed");
+  await p.locator(".unmarked summary").click();
+  await act(p, "gap:0").click();
+  await expect(field(p, "phrase")).toHaveValue(/The sky is blue/);
+});

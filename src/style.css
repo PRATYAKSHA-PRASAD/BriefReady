@@ -826,3 +826,135 @@ dialog .end {
     grid-template-columns: 1fr;
   }
 }
+.progress,
+.kind,
+.quick,
+.quick label,
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.progress {
+  flex-wrap: wrap;
+  margin: 0 0 18px;
+}
+.progress button {
+  padding: 8px 12px;
+}
+.progress button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px currentColor;
+}
+.progress > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.unmarked {
+  margin: 12px 0;
+}
+.unmarked summary {
+  cursor: pointer;
+  color: #85521b;
+  font-weight: 600;
+}
+.unmarked button {
+  white-space: normal;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.quick {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 13px 0;
+}
+.quick label {
+  min-width: 0;
+  cursor: pointer;
+  align-items: flex-start;
+  font-weight: 550;
+}
+.quick small {
+  display: block;
+  font-weight: 400;
+  margin-top: 5px;
+}
+.quick input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 2px 0;
+  accent-color: var(--green);
+}
+.hint {
+  padding: 13px;
+  background: var(--pale);
+  color: var(--blue);
+  font-size: 13px;
+  border-radius: 8px;
+  margin: 10px 0;
+}
+@media (min-width: 801px) {
+  .reviewing .side {
+    position: sticky;
+    top: 12px;
+    overflow: auto;
+    max-height: calc(100vh - 24px);
+  }
+  #source {
+    max-height: 30vh;
+  }
+  .reviewing .pad,
+  .finding {
+    padding: 18px;
+  }
+}
+@media (max-width: 800px) {
+  .reviewing .side {
+    display: contents;
+  }
+  .askbox {
+    order: 3;
+  }
+  .results {
+    order: 2;
+  }
+  .progress {
+    gap: 7px;
+  }
+  .progress button {
+    padding: 7px 9px;
+  }
+}
+@media print {
+  header,
+  nav,
+  .heading,
+  .side,
+  #notice,
+  dialog,
+  footer,
+  button,
+  .workspace .paper .row {
+    display: none !important;
+  }
+  body,
+  .paper,
+  main,
+  .workspace,
+  .shell,
+  #preview {
+    display: block !important;
+    background: white;
+    box-shadow: none;
+    border: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    max-height: none;
+    overflow: visible;
+  }
+  #preview {
+    font-size: 11pt;
+    white-space: pre-wrap;
+  }
+}

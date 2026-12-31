@@ -1,0 +1,115 @@
+import type { Item } from "./engine";
+type Suggestion = { names: string[]; rows: string[][]; check: string };
+export function suggestion(item: Item): Suggestion | undefined {
+  switch (item.category) {
+    case "identity":
+      return /vote/i.test(item.question)
+        ? {
+            names: ["Per browser", "Per ticket"],
+            rows: [
+              ["Choose an act", "Enter a code and choose an act"],
+              ["Browser flag", "Shared used-code record"],
+              ["None", "Valid ticket list"],
+            ],
+            check:
+              "Try two tickets on one device, then try the same ticket twice. Which submissions should count?",
+          }
+        : {
+            names: ["Per device", "Per account"],
+            rows: [
+              ["Continue on this device", "Sign in"],
+              ["Local marker", "Account activity"],
+              ["Browser storage", "Account provider"],
+            ],
+            check:
+              "Try the same person on a second device. What should happen?",
+          };
+    case "payment":
+      return {
+        names: ["Payment link", "Integrated checkout"],
+        rows: [
+          ["Follow a link", "Complete checkout on site"],
+          ["No local order history", "Order status"],
+          ["Hosted payment link", "Payment provider API"],
+        ],
+        check: "What should customers see after a failed or cancelled payment?",
+      };
+    case "owner":
+      return {
+        names: ["Client supplies content", "Builder prepares content"],
+        rows: [
+          ["Send assets", "Approve drafts"],
+          ["Source files", "Drafts and approved files"],
+          ["Client handoff", "Content approval"],
+        ],
+        check: "What happens if the content arrives after the agreed date?",
+      };
+    case "style":
+      return {
+        names: ["Existing design system", "Custom layout"],
+        rows: [
+          ["Choose a template", "Review mockups"],
+          ["Theme settings", "Design files"],
+          ["Brand guide", "Design approval"],
+        ],
+        check: "Which specific pages and screen sizes need sign-off?",
+      };
+    case "date":
+      return {
+        names: ["Preview deadline", "Public launch"],
+        rows: [
+          ["Review a preview", "Use the published site"],
+          ["Sample content", "Approved content"],
+          ["Reviewer access", "Hosting and domain access"],
+        ],
+        check: "Which version must be accessible, to whom and by what date?",
+      };
+    case "optional":
+      return {
+        names: ["Current release", "Future release"],
+        rows: [
+          ["Use the feature now", "Defer the feature"],
+          ["Define required data", "No data yet"],
+          ["Confirm dependencies", "None in this release"],
+        ],
+        check:
+          "Can the client accept this release without the optional feature?",
+      };
+    case "destination":
+      return {
+        names: ["Send by email", "Store submissions"],
+        rows: [
+          ["Read email", "Open an inbox"],
+          ["Email copy", "Submission records"],
+          ["Email delivery", "Access control"],
+        ],
+        check: "Who receives the message, and how will delivery be verified?",
+      };
+  }
+}
+export function uncovered(text: string, items: Item[]) {
+  const spans = items
+    .filter((i) => i.start >= 0 && i.quote)
+    .map((i) => [i.start, i.start + i.quote.length])
+    .sort((a, b) => a[0] - b[0]);
+  let cursor = 0;
+  const gaps: { start: number; quote: string }[] = [];
+  function gap(end: number) {
+    const fragment = text.slice(cursor, end);
+    const value = fragment.replace(/^[\s.!?,;:•-]+|[\s.!?,;:•-]+$/gu, "");
+    if (
+      value.length >= 3 &&
+      !/^(?:we need it|it should be|get it live|launch|we need|and|but|we want it|deliver|it must be)$/i.test(
+        value,
+      )
+    ) {
+      gaps.push({ start: cursor + fragment.indexOf(value), quote: value });
+    }
+  }
+  for (const [a, b] of spans) {
+    if (a > cursor) gap(a);
+    cursor = Math.max(cursor, b);
+  }
+  gap(text.length);
+  return gaps;
+}

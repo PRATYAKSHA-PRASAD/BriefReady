@@ -104,3 +104,55 @@ test("do not ask about excluded contact forms", () =>
   expect(has("No contact form. Build a map.", "destination")).toBe(false));
 test("vague performance alone is not a deliverable", () =>
   expect(has("It should be fast.", "Deliverable")).toBe(false));
+
+import { brief, type Decision } from "../src/engine";
+const blank: Decision = {
+  id: 0,
+  approved: false,
+  answer: "",
+  rule: "",
+  options: [],
+  cells: [],
+  tests: [],
+};
+test("may is a possibility, not a deadline", () =>
+  expect(analyse("We may want a store").map((i) => i.state)).toEqual([
+    "Unclear",
+  ]));
+test("split common list with exact citations", () => {
+  const s = "Add a gallery, a map and a contact form.";
+  const rows = analyse(s).filter((i) => i.state === "Confirmed");
+  expect(rows).toHaveLength(3);
+  expect(rows.every((i) => valid(i, s))).toBe(true);
+});
+test("keep the task when its deadline is extracted", () =>
+  expect(analyse("Build a store by 12 May.").map((i) => i.text)).toEqual([
+    "by 12 May",
+    "Build a store",
+  ]));
+test("no duplicate findings IDs after combining dates", () => {
+  const rows = analyse("Build an app. Launch Friday. Launch Monday. No login.");
+  expect(new Set(rows.map((i) => i.id)).size).toBe(rows.length);
+  expect(rows.some((i) => i.category === "date")).toBe(true);
+});
+test("disputed exclusion cannot contradict approved rule", () => {
+  const s = "Add a blog. No blog. No login.";
+  const items = analyse(s);
+  const d = {
+    ...blank,
+    id: items.find((i) => i.category === "conflict")!.id,
+    approved: true,
+    answer: "Yes",
+    rule: "Build a blog",
+    tests: [["open blog", "show posts"]],
+  };
+  const out = brief("", s, items, d, "");
+  expect(out).toContain("[ ] Build a blog");
+  expect(out.split("EXCLUSIONS\n")[1].split("\n\n")[0]).toBe("- No login");
+  expect(out).toContain("CONFLICTING SOURCE WORDING");
+});
+test("a stale quote cannot reach the checklist", () => {
+  const items = analyse("Build a shop.");
+  items[0].approved = true;
+  expect(brief("", "Build a blog.", items, blank, "")).not.toContain("[ ]");
+});

@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { analyse, questions, brief, valid } from "../src/engine.ts";
 const rows = JSON.parse(
@@ -10,6 +11,21 @@ let count = 0,
 for (const [s, labels, key, excluded] of rows) {
   const findings = analyse(s),
     yes = findings.filter((i) => i.state === "Confirmed");
+  const blank = {
+    id: 0,
+    approved: false,
+    rule: "",
+    answer: "",
+    tests: [],
+    options: [],
+    cells: [],
+  };
+  assert.equal(new Set(findings.map((i) => i.id)).size, findings.length);
+  assert.ok(yes.every((i) => valid(i, s)));
+  assert.ok(!brief("", s, findings, blank, "").includes("[ ] "));
+  if (!key) assert.equal(questions(findings).length, 0);
+  if (excluded)
+    assert.ok(!yes.some((y) => y.text.toLowerCase().includes(excluded)));
   const matches = labels.filter((l) =>
     yes.some((y) => y.text.toLowerCase().includes(l.toLowerCase())),
   );
@@ -35,3 +51,6 @@ for (const [s, labels, key, excluded] of rows) {
   );
 }
 console.log({ count, recovered, hits, blockers });
+
+assert.equal(count, recovered);
+assert.equal(hits, blockers);
