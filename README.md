@@ -48,7 +48,7 @@ To use installed Chrome or Edge, set BROWSER_CHANNEL to chrome or msedge before 
 ## Evaluation
 The automated browser suite uses simulated native generation responses and exercises the real MiniLM model. A separate Chrome smoke test uses real Qwen weights served from a verified local file. An initial run proposed a kiln integration absent from the request. This led to restricting AI checklist candidates to exact excerpts. Human review remains necessary for meaning and relevance.
 
-87 Vitest checks passed and 28 Playwright tests passed in each of Chrome and Edge on Windows. Browser tests include clipboard and file export, manual corrections, reset, approval invalidation, markup handling, a network check and widths of 360, 390, 768 and 1280 CSS pixels.
+94 Vitest checks passed and 28 Playwright tests passed in each of Chrome and Edge on Windows. Browser tests include clipboard and file export, manual corrections, reset, approval invalidation, markup handling, a network check and widths of 360, 390, 768 and 1280 CSS pixels.
 
 The 12 synthetic requests in tests/heldout.json were labelled before engine development. On the initial run 18/18 labelled phrases appeared in confirmed drafts and 10/10 expected blocker categories were in the first two questions. The two clear requests had no automatic questions. See tests/results.txt for the latest rerun. The test counts phrase containment, not separate tasks, and categories, not question quality. It does not establish semantic accuracy, user satisfaction, or zero unsupported items after human approval. These are synthetic examples, not client data or interviews.
 

@@ -417,3 +417,57 @@ test("preserve the client decision verbatim instead of a model prediction", () =
   );
   expect(anchoredTest("Reject duplicates", "Reject duplicates.")).toBeNull();
 });
+
+test.each([
+  [
+    "Our library lends out telescopes. Members reserve one for a weekend and staff inspect it when it comes back. What happens if it is damaged?",
+    ["clientQuestion", "availability", "return", "overdue"],
+    2,
+  ],
+  [
+    "I need a tool where volunteers photograph beach litter and the system counts plastic bottles across overlapping photos.",
+    ["countMethod", "overlap", "correction"],
+    2,
+  ],
+  [
+    "Create a rehearsal planner that matches musicians with rooms based on instrument, capacity and availability. Never double-book a room.",
+    ["priorities", "ties", "collision"],
+    2,
+  ],
+  [
+    "An app for hikers to mark broken trail signs offline and sync reports when they reconnect. No accounts.",
+    ["retry", "merge", "anonymous"],
+    1,
+  ],
+] as const)(
+  "preserve evidence and ask relevant questions for %s",
+  (request, topics, count) => {
+    const found = analyse(request);
+    expect(found.filter((i) => i.state === "Confirmed")).toHaveLength(count);
+    expect(found.filter((i) => i.quote).every((i) => valid(i, request))).toBe(
+      true,
+    );
+    expect(
+      questions(found)
+        .map((i) => i.category)
+        .sort(),
+    ).toEqual([...topics].sort());
+  },
+);
+test("retain the client's question without adding another question mark", () => {
+  expect(
+    questions(analyse("What happens if the item breaks?"))[0].question,
+  ).toBe("What happens if the item breaks?");
+});
+test("read-only offline access does not imply uploads", () => {
+  expect(
+    has("Create an offline reference guide for birdwatchers.", "retry"),
+  ).toBe(false);
+});
+test("a booking restriction is included but an excluded feature stays excluded", () => {
+  const rows = analyse("Never double-book a desk. No login.");
+  expect(rows.find((r) => r.category === "Deliverable")?.text).toBe(
+    "Never double-book a desk",
+  );
+  expect(rows.find((r) => r.category === "exclusion")?.text).toBe("No login");
+});

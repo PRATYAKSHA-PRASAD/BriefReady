@@ -453,6 +453,32 @@ export function analyse(raw: string) {
       const q = part[0].replace(/^(?:[\s,•*\-]+|(?:but|and)\s+)+|[\s,]+$/g, "");
       if (!q) continue;
       const at = m.index! + part.index! + part[0].indexOf(q);
+      // A prohibited outcome is a constraint on the product, not an excluded feature.
+      if (
+        /^(?:never|do not|don't|no|.+? must not)\s+(?:double[ -]?book(?:ing)?|overbook(?:ing)?|double[ -]?count(?:ing)?|allow duplicate (?:bookings|submissions|payments))\b/i.test(
+          q,
+        ) &&
+        !q.endsWith("?")
+      ) {
+        add("Confirmed", q, q, at, "Deliverable");
+        continue;
+      }
+      if (
+        /^(?:what|when|where|why|who|how|which|should|can|do|does|is|are)\b.+\?$/i.test(
+          q,
+        )
+      ) {
+        add(
+          "Unclear",
+          "Open question from the request",
+          q,
+          at,
+          "clientQuestion",
+          q,
+          0,
+        );
+        continue;
+      }
       if (
         /^(?:and )?(?:with no\b|no\b|not\b|without\b|except\b|exclude|avoid|skip|never)|\b(?:do not|don['’]t|must not|not be included|not be added|not required|out of scope|not needed|won['’]t|should not|isn['’]t needed)\b/i.test(
           q,
@@ -472,7 +498,7 @@ export function analyse(raw: string) {
           q,
           at,
           "optional",
-          `Is this part of the agreed scope: “${q}”?`,
+          q.endsWith("?") ? q : "Should the first release include “" + q + "”?",
           1,
         );
         continue;
@@ -488,6 +514,10 @@ export function analyse(raw: string) {
         const name = word.toLowerCase();
         if (
           responsible ||
+          (/^(?:photos?|images?|pictures?)$/i.test(name) &&
+            /\b(?:photograph(?:s|ing)?\s+\w+|(?:take|capture|snap|upload)(?:s|ing)?\s+(?:their |the |a |some )?(?:photos?|images?|pictures?))\b/i.test(
+              q,
+            )) ||
           /\b(?:create|design|draw|build|make)\s+(?:a |an |the |our )?(?:new )?(?:logo|graphic|video|image)\b/i.test(
             q,
           ) ||
@@ -501,6 +531,9 @@ export function analyse(raw: string) {
       for (const match of dates)
         deadlines.push({ value: match[0], start: at + match.index! });
       const work =
+        /\b(?:reserves?|inspects?|photographs?|counts?|matches|allocates?|assigns?|borrows?|rents?|scans?|submits?|records?|returns? (?:a|the|their)|approves?|rejects?|flags?|checks? out)\b/i.test(
+          q,
+        ) ||
         /\b(pwa|compares?|recommends?|calculates?|measures?|build|make|set up|develop|create|include|need|want|design|implement|display|enable|allow|let|support|show|offer|use|add|have to|must|allow|upload|download|integrate|sync|send|accept|collect|limit|should|can|gets?|choose|vote|book|register|submit|sell|sign up|contact form|pages?|app|website|site|store|portfolio|dashboard|gallery|directory|form|payment|booking|logo|feature|search|login|checkout|portal|tool|menu|landing|blog|cart|newsletter|sign.?up|integration|reports?|notifications?|calculator|catalog(?:ue)?|webshop|map|payments?|chat|tracking|filter|profile|registration|analytics|video|shop|platform|pricing|reviews?|testimonials?|faq|screens?|links?|users?|buttons?|schedule|track|export)\b/i.test(
           q,
         );
@@ -593,6 +626,33 @@ export function analyse(raw: string) {
           }
           const actions =
             category === "Deliverable" && label && !date ? actorTasks(q) : [];
+          if (
+            !actions.length &&
+            category === "Deliverable" &&
+            !date &&
+            !/\b(?:if|unless|either|not|only|or|except|before|after)\b/i.test(q)
+          ) {
+            const clauses = q.split(
+              /\s+(?:and|while|then)\s+(?=(?:the )?[\w'-]+ (?:inspects?|counts?|approves?|rejects?|reviews?|checks?|records?|scans?|flags?|receives?|assigns?|submits?|reserves?)\b)/i,
+            );
+            if (
+              clauses.length > 1 &&
+              /\b(?:reserves?|photographs?|scans?|submits?|records?|uploads?|requests?|books?|checks? out)\b/i.test(
+                clauses[0],
+              )
+            ) {
+              let pos = 0;
+              for (const clause of clauses) {
+                const offset = q.indexOf(clause, pos);
+                pos = offset + clause.length;
+                actions.push({
+                  text: clause[0].toUpperCase() + clause.slice(1),
+                  quote: clause,
+                  offset,
+                });
+              }
+            }
+          }
           if (!actions.length && category === "Deliverable" && label && !date)
             actions.push(...flowTasks(q));
           for (const a of actions)
@@ -721,7 +781,9 @@ export function analyse(raw: string) {
     );
   if (
     !list.some((i) =>
-      ["Deliverable", "optional", "conflict"].includes(i.category),
+      ["Deliverable", "optional", "conflict", "clientQuestion"].includes(
+        i.category,
+      ),
     )
   )
     add(
@@ -779,7 +841,7 @@ function clarifyWorkflow(
   };
   const sizing =
     sizingPattern.test(evidence) && measurementPattern.test(evidence);
-  const missing = (title: string, kind: string, prompt: string, rank: number) =>
+  const missing = (title: string, kind: string, prompt: string, rank = 1) =>
     add("Missing", title, "", -1, kind, prompt, rank);
   if (sizing) {
     if (
@@ -992,8 +1054,108 @@ function clarifyWorkflow(
         : "Which total cost should we compare, and what baseline or budget defines success?",
       2,
     );
+
+  const collision = /\b(?:double[ -]?book(?:ing)?|overbook(?:ing)?)\b/i;
+  if (
+    collision.test(evidence) &&
+    !/\b(?:first come|first request wins|waitlist|waiting list)\b/i.test(
+      evidence,
+    )
+  )
+    probe(
+      collision,
+      "collision",
+      "Competing bookings",
+      "If two people request the same slot at once, who gets it and what should the other person see?",
+      0,
+    );
+  if (
+    /\b(?:reserve|borrow|rent|check out)\b/i.test(evidence) &&
+    /\b(?:returns?|comes? back|inspects?|check in)\b/i.test(evidence)
+  ) {
+    missing(
+      "Return to availability",
+      "return",
+      "When can the next person reserve an item, on return or only after it passes inspection?",
+    );
+    if (!/\b(?:late|overdue|delayed)\b/i.test(raw))
+      missing(
+        "Late returns",
+        "overdue",
+        "If an item is still out when the next reservation starts, what should happen to that reservation?",
+        2,
+      );
+  }
+  const counts = evidence.match(
+    /\bcounts?\s+((?:[\w-]+ ){0,2}[\w-]+?)(?=\s+(?:across|from|in|on|per|using|with|by)\b|$)/i,
+  );
+  if (
+    counts &&
+    /\b(?:photos?|images?|frames?|pictures?|videos?)\b/i.test(evidence)
+  ) {
+    const object = counts[1];
+    probe(
+      /\bcounts?\b/i,
+      "countMethod",
+      "Counting method",
+      "Should people mark " +
+        object +
+        " by hand, should the software detect them, or should people verify an automatic count?",
+      1,
+    );
+    if (/\b(?:overlap\w*|multiple|different angles|several)\b/i.test(evidence))
+      missing(
+        "Duplicate detections",
+        "overlap",
+        "If the same object appears in two images, should it count once overall or once per image? How should duplicates be identified?",
+        0,
+      );
+    missing(
+      "Count corrections",
+      "correction",
+      "Who can correct a missed or incorrect count, and should that update previously reported totals?",
+      2,
+    );
+  }
+  const offline = /\boff[ -]?line\b/i.test(evidence);
+  if (
+    offline &&
+    /\b(?:sync\w*|reconnect\w*|submit\w*|edit\w*|record\w*|reports?|save\w*|upload\w*)\b/i.test(
+      evidence,
+    )
+  ) {
+    if (
+      !/\b(?:automatic(?:ally)?|manual(?:ly)?|retry|retries)\b/i.test(evidence)
+    )
+      missing(
+        "Interrupted uploads",
+        "retry",
+        "When the connection returns, should pending changes sync automatically or wait for confirmation? What happens if the connection drops again?",
+        0,
+      );
+    if (/\b(?:sync\w*|reports?|edits?|updates?)\b/i.test(evidence))
+      missing(
+        "Conflicting changes",
+        "merge",
+        "If two people submit changes for the same item while offline, should both be kept, merged or sent for review?",
+      );
+    if (
+      list.some(
+        (i) =>
+          i.state === "Excluded" &&
+          /\b(?:accounts?|logins?|sign[ -]?in)\b/i.test(i.quote),
+      )
+    )
+      missing(
+        "Changes without accounts",
+        "anonymous",
+        "Without an account, how can someone find, correct or withdraw an earlier submission?",
+        2,
+      );
+  }
   if (
     booking.test(evidence) &&
+    !collision.test(evidence) &&
     !travel &&
     !shared &&
     !/\b(?:instant confirmation|manually approved|request only|redirect|automatically confirmed)\b/i.test(
@@ -1023,6 +1185,32 @@ function clarifyWorkflow(
   );
   if (
     !sizing &&
+    /\b(?:matches|match|assigns?|allocates?|ranks?|recommends?)\b/i.test(
+      evidence,
+    ) &&
+    /\b(?:based on|rank by|match by|sorted by|according to)\b/i.test(evidence)
+  ) {
+    const criteria = evidence.match(
+      /\b(?:based on|rank by|match by|sorted by|according to)\s+([^.!?]{2,75}?)(?= (?:Never|Do not|No) |$)/i,
+    )?.[1];
+    missing(
+      "Required criteria",
+      "priorities",
+      criteria
+        ? "Of the criteria “" +
+            criteria +
+            "”, which are mandatory and which are preferences?"
+        : "Which criteria are mandatory and which are preferences?",
+      0,
+    );
+    missing(
+      "Ties and no match",
+      "ties",
+      "If several options qualify, who picks the final match? What should happen if none qualify?",
+    );
+  }
+  if (
+    !sizing &&
     !/\b(?:match by|rank by|based on|sorted by|exact match)\b/i.test(raw)
   )
     probe(
@@ -1033,6 +1221,7 @@ function clarifyWorkflow(
       1,
     );
   if (
+    !offline &&
     !/\b(?:every \d+|daily|weekly|hourly|once a day|manually updated)\b/i.test(
       raw,
     )
@@ -1259,9 +1448,16 @@ function clarifyWorkflow(
         (!/\b(?:static|single|only|exactly|read.only)\b/i.test(evidence) &&
           target.quote.split(/\s+/).length >= 9))
     ) {
+      const intent = target.quote
+        .split(/\b(?:to help|that lets?|where|for users to|to|for)\s+/i)
+        .filter((s) => s.trim())
+        .at(-1)
+        ?.trim();
+      const subject =
+        intent && intent.split(/\s+/).length >= 3 ? intent : target.quote;
       const topic =
-        target.quote.split(/\s+/).slice(0, 11).join(" ") +
-        (target.quote.split(/\s+/).length > 11 ? "…" : "");
+        subject.split(/\s+/).slice(0, 14).join(" ") +
+        (subject.split(/\s+/).length > 14 ? "…" : "");
       add(
         "Missing",
         "First working example",
@@ -1270,7 +1466,7 @@ function clarifyWorkflow(
         "journey",
         "For “" +
           topic +
-          "”, what should someone do first, and what result would show it worked?",
+          "”, can you give one example of what the user provides and the exact result they should get?",
         4,
       );
       if (broad.test(target.quote) || target.quote.split(/\s+/).length >= 8)
@@ -1280,7 +1476,9 @@ function clarifyWorkflow(
           "",
           -1,
           "boundary",
-          "Which steps must work inside the product at launch, and which can be handled manually or elsewhere?",
+          "Which parts of “" +
+            topic +
+            "” must the product handle at launch, and which can people do manually?",
           5,
         );
     }
