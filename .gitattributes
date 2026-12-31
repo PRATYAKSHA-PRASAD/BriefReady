@@ -2,3 +2,6 @@ docs/ai/*.wasm binary
 docs/ai/*.onnx binary
 docs/ai/vocab.txt -text
 docs/ai/*.mjs -text
+
+docs/ai/generator/*.wasm binary
+docs/ai/generator/wllama.js -text

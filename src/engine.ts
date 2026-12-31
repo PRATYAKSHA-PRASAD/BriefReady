@@ -11,6 +11,7 @@ export type Item = {
   approved: boolean;
   rank: number;
   manual?: boolean;
+  generated?: boolean;
   disputed?: boolean;
 };
 export type Decision = {

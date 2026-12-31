@@ -1,4 +1,14 @@
 import {
+  readyNative,
+  warm,
+  hasWeights,
+  releaseGenerator,
+  runGenerator,
+  reviewSuggestions,
+  clean,
+  type Job,
+} from "./generate";
+import {
   createIcons,
   ArrowRight,
   ArrowLeft,
@@ -175,14 +185,14 @@ function modal(
   danger = false,
 ) {
   callback = fn;
-  dialog.innerHTML = `<div class="row"><h2 id="dt">${t}</h2>${btn("close", '<span class="sr">Close</span>', "x", "ghost")}</div>${body}<div class="end">${label === "Done" ? "" : btn("close", "Cancel", "", "ghost")}${btn("accept", label, "", danger ? "red" : "primary")}</div>`;
+  dialog.innerHTML = `<div class="row"><h2 id="dt">${t}</h2>${btn("close", '<span class="sr">Close</span>', "x", "ghost")}</div>${body}<div class="end">${label === "Done" || label === "Stop" ? "" : btn("close", "Cancel", "", "ghost")}${btn("accept", label, "", danger ? "red" : "primary")}</div>`;
   if (!dialog.open) dialog.showModal();
   paint();
 }
 function help() {
   modal(
     "How BriefReady works",
-    `<ol class="guide"><li><b>Start with one message.</b> Remove private details or try a sample. English phrase rules suggest findings locally. On the hosted site, Find more questions uses an optional local model to look for additional decisions.</li><li><b>Check the source.</b> Select a quote to see its context. Mark missed text and add a finding. Only approve work the source supports.</li><li><b>Resolve a decision.</b> Copy questions to your client. Compare two readings of one open item, then record the reply, rule and acceptance test.</li><li><b>Export the brief.</b> Approved work enters the checklist. Unresolved items stay separate. Editing a reply resets its approval.</li></ol><p>Drafts live in this tab only. Download before leaving. A text export is for reference and cannot restore a session.</p>`,
+    `<ol class="guide"><li><b>Start with one message.</b> Remove private details or try a sample. English phrase rules suggest findings locally. On the hosted site, Generate drafts uses an on-device language model with your consent. Find more questions uses an optional local model to look for additional decisions.</li><li><b>Check the source.</b> Select a quote to see its context. Mark missed text and add a finding. Only approve work the source supports.</li><li><b>Resolve a decision.</b> Copy questions to your client. Compare two readings of one open item, then record the reply, rule and acceptance test.</li><li><b>Export the brief.</b> Approved work enters the checklist. Unresolved items stay separate. Editing a reply resets its approval.</li></ol><p>Drafts live in this tab only. Download before leaving. A text export is for reference and cannot restore a session.</p>`,
   );
 }
 function draw(p = page, top = false) {
@@ -204,7 +214,7 @@ function request() {
  <div class="row count"><span id="count">${raw.length.toLocaleString("en-US")} / 10,000 characters</span>${btn("clear", "Clear", "x", "ghost small", "", !raw)}</div>
  <div class="row bottom">${btn("manual", "Manual review", "file-pen-line", "ghost", "", !raw.trim())}${btn("analyse", started && raw === source ? "Back to review" : "Review request", "", "primary", "arrow-right", !raw.trim())}</div></section>
  <aside class="samples"><h2>Try an example</h2><p>Load a sample request to explore the workflow.</p>${examples.map(([t, sub], i) => btn("sample:" + i, `<span class="tile t${i}">${ic(["vote", "store", "camera", "calendar-days"][i])}</span><span><b>${t}</b><small>${sub}</small></span>`, "", "sample", "chevron-right")).join("")}</aside></div>
- <div class="privacy">${ic("lock-keyhole")}<span>Processed in your browser. Your text stays on this device and clears when you close the tab.</span></div>`;
+ <div class="privacy">${ic("lock-keyhole")}<span>Your request stays in this tab. ${location.protocol === "file:" ? "Use the hosted app for optional AI drafts." : "Choose Review request to start, then Generate drafts for optional on-device AI."}</span></div>`;
 }
 function heading(t: string, sub: string, actions = "") {
   return `<div class="row heading"><div><h1>${t}</h1><p>${sub}</p></div><div class="actions">${actions}</div></div>`;
@@ -226,7 +236,7 @@ function original() {
 function card(i: Item) {
   const ok = i.approved || linked(d, i);
   return `<article id="card${i.id}" class="finding ${i.id === active ? "selected" : ""}"><div class="row"><div class="kind">${badge(i.state)}${i.state === "Confirmed" ? `<small>${i.category === "Owner" ? "Responsibility" : i.category === "Deadline" ? "Date" : "Deliverable"}</small>` : ""}</div><div class="actions">${ok ? '<small class="ok">Approved</small>' : ""}${btn("edit:" + i.id, "Edit", "pen-line", "ghost small")}</div></div>
- ${i.disputed ? "<small>Conflicting wording. Withheld from exclusions.</small>" : ""}<h3>${e(i.text)}</h3>${i.category === "checkPrompt" ? "<small>Selected from request-based prompts</small>" : ""}${i.category === "semantic" ? "<small>Selected from local AI suggestions</small>" : ""}${i.quote ? btn("quote:" + i.id, e(i.quote), "quote", "quote") : "<small>No source phrase</small>"}
+ ${i.disputed ? "<small>Conflicting wording. Withheld from exclusions.</small>" : ""}<h3>${e(i.text)}</h3>${i.generated ? "<small>AI draft · Check the wording</small>" : ""}${i.category === "checkPrompt" ? "<small>Selected from request-based prompts</small>" : ""}${i.category === "semantic" ? "<small>Selected from local AI suggestions</small>" : ""}${i.quote ? btn("quote:" + i.id, e(i.quote), "quote", "quote") : "<small>No source phrase</small>"}
  ${i.question ? `<p>${e(i.question)}</p>` : ""}
  ${i.state === "Excluded" ? "" : `<div class="end">${i.state === "Confirmed" ? btn("approve:" + i.id, ok ? "Undo approval" : "Approve", ok ? "undo-2" : "check", ok ? "ghost small" : "outline small") : btn("resolve:" + i.id, d.id === i.id ? "Open decision" : "Compare readings", "git-branch", "outline small")}</div>`}</article>`;
 }
@@ -251,7 +261,7 @@ function review() {
     progress +
     (location.protocol === "file:"
       ? ""
-      : `<div class="localAI"><div><strong>Check for missing decisions</strong><small>Optional AI matches your request to more questions on this device.</small></div>${btn("ai", "Find more questions", "lightbulb", "outline small")}</div>`) +
+      : `<div class="localAI"><div><strong>On-device AI review</strong><small>Generate questions and extract tasks from the full request, or look for related examples.</small></div><div class="actions wrap">${btn("generate:review", "Generate drafts", "lightbulb", "primary small")}${btn("ai", "Find more questions", "", "outline small")}</div></div>`) +
     `<div class="workspace reviewing"><div class="side"><section class="paper pad sourcebox"><div class="row"><h2>Original request</h2>${btn("page:0", "Edit", "pen-line", "small ghost")}</div>
  <div id="source" tabindex="0">${original()}</div>${unmarked}<small>Select text to link it to a new finding.</small>${btn("add", "Add finding", "plus", "outline full")}</section>
  <section class="paper pad askbox"><div class="row"><h2>Client questions</h2>${btn("copyQ", "Copy", "copy", "small ghost", "", !qs.length)}</div><ol class="questions">${qs.map((i, j) => `<li>${e(i.question)}<div class="actions">${btn("resolve:" + i.id, "Record reply", "", "small ghost")}${j ? btn("up:" + i.id, "Move up", "arrow-up", "small ghost") : ""}</div></li>`).join("") || "<p>No open questions detected. Check the main steps and edge cases. Use Add finding to record anything missing.</p>"}</ol></section></div>
@@ -305,12 +315,13 @@ function ledger() {
     head +
     `<section class="paper pad"><div class="row wrap"><label for="decision">Client question</label><span class="badge Unclear">One active decision</span></div>
  <select id="decision">${choices.map((i) => `<option value="${i.id}" ${i.id === d.id ? "selected" : ""}>${e(i.question)}</option>`).join("")}</select><p>${item.quote ? "Source: “" + e(item.quote) + "”" : "Missing decision - no source phrase"}</p></section>
- <div class="two"><section class="paper pad"><div class="row wrap"><h2>Compare readings</h2><span id="score">${score()} / 3 differ</span></div><p>Explore two possibilities before asking the client. These notes never enter the export.</p>${fill}
+ <div class="two"><section class="paper pad"><div class="row wrap"><h2>Compare readings</h2><span id="score">${score()} / 3 differ</span></div><p>Explore two possibilities before asking the client. These notes never enter the export.</p><div class="actions wrap">${fill}${location.protocol === "file:" ? "" : btn("generate:compare", "Draft two readings", "lightbulb", "outline small")}</div>
  <div class="pair">${d.options.map((v, j) => field("Reading " + (j ? "B" : "A"), "options:" + j, v, "Possible answer")).join("")}</div>
  ${d.cells.map((row, i) => `<h3>${["User action", "Stored data", "Outside dependency"][i]}</h3><div class="pair">${row.map((v, j) => field("Reading " + (j ? "B" : "A"), "cells:" + i + ":" + j, v, "Describe impact")).join("")}</div>`).join("")}
  <p>Each row with two different entries adds one point. Use your judgement to reorder the questions.</p>${btn("first", "Move question to top", "arrow-up", "outline")}</section>
  <section class="paper pad form"><h2>Record the decision</h2>
  ${field("Client reply", "answer", d.answer, "Paste the exact answer", true)}
+ ${location.protocol === "file:" ? "" : btn("generate:test", "Draft rule and test from reply", "lightbulb", "outline small")}
  ${field("Agreed requirement", "rule", d.rule, "What must the build do?", true)}
  <h2>Acceptance tests</h2>${hint ? `<div class="hint">${ic("lightbulb")}<span>${e(hint.check)}</span></div>` : ""}${d.tests.map(([a, b], j) => `<div class="test"><div class="row"><b>Test ${j + 1}</b>${j ? btn("rmtest:" + j, "Remove", "x", "ghost small") : ""}</div>${field("When", "tests:" + j + ":0", a, "Action or condition")}${field("Expected result", "tests:" + j + ":1", b, "Observable outcome")}</div>`).join("")}
  ${btn("test", "Add test", "plus", "ghost")}<div class="approval">${decisionStatus()}</div></section></div>`
@@ -484,8 +495,205 @@ function aiReview() {
   );
 }
 
+let generationEngine: "native" | "qwen" | undefined;
+let genCheck = 0;
+function requestDraft(job: Job) {
+  if (
+    job !== "review" &&
+    (!find(d.id) || (job === "test" && !d.answer.trim()))
+  ) {
+    toast("Enter the client’s reply first.");
+    return;
+  }
+  const content: Record<string, string> =
+    job === "review"
+      ? { request: source }
+      : {
+          question: find(d.id).question,
+          context: find(d.id).quote || source.slice(0, 600),
+        };
+  if (job === "test") {
+    delete content.context;
+    content.reply = d.answer;
+  }
+  const generation = ++genCheck;
+  modal("On-device drafting", "<p>Checking available local models…</p>");
+  Promise.all([readyNative(), hasWeights()]).then(([native, cached]) => {
+    if (
+      generation !== genCheck ||
+      !dialog.open ||
+      $("#dt").textContent !== "On-device drafting"
+    )
+      return;
+    const useNative = native && generationEngine !== "qwen";
+    if (!useNative && JSON.stringify(content).length > 4400) {
+      modal(
+        "Request too long for the local model",
+        "<p>Keep this review or use a shorter request of up to 4,000 characters for generation. Nothing was sent or changed.</p>",
+      );
+      return;
+    }
+    const info = useNative
+      ? "This browser has a built-in language model ready."
+      : warm()
+        ? "Qwen is loaded in this tab."
+        : cached
+          ? "Qwen is cached on this device."
+          : "First use downloads Qwen3 0.6B (397 MB) from Hugging Face and a 10 MB runtime from this site. Allow several minutes and keep this tab open. The browser can cache model files.";
+    const detail =
+      job === "review"
+        ? "Review new questions and exact excerpts before adding them. A draft can take a few minutes."
+        : job === "compare"
+          ? "Review two hypothetical readings before replacing the current comparison."
+          : "Review a rule and one test based on the client’s reply before replacing your current rule and tests.";
+    modal(
+      "Generate on this device",
+      `<p>${info}</p><p>${detail} Your text stays in the browser. The model can misunderstand a request.</p>`,
+      useNative || warm() || cached ? "Generate" : "Download and generate",
+      () => {
+        const controller = new AbortController();
+        const stop = () => {
+          controller.abort();
+          if (!useNative) void releaseGenerator();
+        };
+        modal(
+          "Working on this device",
+          '<p id="genStatus" role="status">Preparing the model…</p><progress aria-label="Draft progress" max="100"></progress><p>Your review stays available. Generating a draft may take several minutes. You can stop at any time.</p>',
+          "Stop",
+          stop,
+        );
+        const progress = $("#genStatus");
+        const cancel = () => {
+          if (!dialog.open && progress.isConnected) stop();
+        };
+        dialog.addEventListener("close", cancel);
+        const timer = window.setTimeout(() => {
+          if (dialog.open && progress.isConnected) {
+            stop();
+            modal(
+              "Generation timed out",
+              "<p>Your review is unchanged. You can retry or continue with the existing findings.</p>",
+            );
+          }
+        }, 900000);
+        runGenerator(job, content, useNative, controller.signal, (msg) => {
+          progress.textContent = msg;
+          const bar = progress.nextElementSibling;
+          const percent = msg.match(/(\d+)%/);
+          if (percent) bar?.setAttribute("value", percent[1]);
+          else bar?.removeAttribute("value");
+        })
+          .then((result) => {
+            if (
+              !dialog.open ||
+              !progress.isConnected ||
+              controller.signal.aborted
+            )
+              return;
+            generationEngine = useNative ? "native" : "qwen";
+            reviewDraft(job, result, useNative ? "Browser AI" : "Qwen3 0.6B");
+          })
+          .catch(() => {
+            if (
+              !dialog.open ||
+              !progress.isConnected ||
+              controller.signal.aborted
+            )
+              return;
+            if (useNative) generationEngine = "qwen";
+            modal(
+              "Couldn’t generate a draft",
+              useNative
+                ? "<p>The built-in model could not complete the request. Retry to try Qwen locally. Your work is unchanged.</p>"
+                : "<p>Check your connection, browser storage and available memory. The local model may also have returned an unreadable draft. Your review remains available. Try a shorter request or use Find more questions.</p>",
+              "Retry",
+              () => requestDraft(job),
+            );
+          })
+          .finally(() => {
+            clearTimeout(timer);
+            dialog.removeEventListener("close", cancel);
+          });
+      },
+    );
+  });
+}
+function reviewDraft(job: Job, result: any, engine: string) {
+  const none = () =>
+    modal(
+      "No usable draft",
+      "<p>The local model returned no new suggestions that passed the checks. Your work is unchanged. You can edit the review or use Find more questions.</p>",
+    );
+  if (job === "review") {
+    const rows = reviewSuggestions(result, source, items);
+    if (!rows.length) return none();
+    modal(
+      "Review AI suggestions",
+      `<p>${engine} · Check each suggestion for duplicates and unsupported assumptions. Tasks still require separate approval.</p>${rows.map((row, j) => `<div class="quick"><label><input type="checkbox" data-generated="${j}"><span>${row.quote ? "Task from request" : "Client question"}<small>${e(row.question || row.text)}</small></span></label></div>`).join("")}`,
+      "Add selected",
+      () => {
+        const chosen = rows.filter(
+          (_, i) => $<HTMLInputElement>(`[data-generated="${i}"]`).checked,
+        );
+        if (!chosen.length) return;
+        for (const it of chosen) it.id = ++serial;
+        items.unshift(...chosen);
+        filter = "All";
+        active = chosen[0].id;
+        draw();
+        $("#card" + active)?.scrollIntoView({ block: "center" });
+        toast("Added for review. No approvals changed.");
+      },
+    );
+    const submit = $<HTMLButtonElement>('dialog [data-action="accept"]');
+    submit.disabled = true;
+    dialog.querySelectorAll("input").forEach(
+      (box) =>
+        (box.onchange = () => {
+          submit.disabled = !dialog.querySelector("input:checked");
+        }),
+    );
+  } else if (job === "compare") {
+    const cols = [result?.first, result?.second];
+    const row = (key: string) => cols.map((c) => clean(c?.[key], 180));
+    const names = row("reading"),
+      cells = ["action", "data", "dependency"].map(row);
+    if (![...names, ...cells.flat()].every(Boolean) || names[0] === names[1])
+      return none();
+    modal(
+      "Two possible readings",
+      `<p>${engine} · These examples are hypothetical. Applying them resets decision approval.</p>${names.map((name, i) => `<h3>${e(name)}</h3><p>Action — ${e(cells[0][i])}<br>Stored data — ${e(cells[1][i])}<br>Dependency — ${e(cells[2][i])}</p>`).join("")}`,
+      "Replace comparison",
+      () => {
+        d.options = names;
+        d.cells = cells;
+        d.approved = false;
+        draw();
+      },
+    );
+  } else {
+    const rule = clean(result?.rule),
+      when = clean(result?.when).replace(/^when\s+/i, ""),
+      expected = clean(result?.expected).replace(/^(then|expect)\s+/i, "");
+    if (!rule || !when || !expected) return none();
+    modal(
+      "Check against the reply",
+      `<p>Client reply — ${e(d.answer)}</p><p>${engine} · ${e(rule)}</p><p>When ${e(when)}<br>Expect ${e(expected)}</p><p>This replaces the current rule and all test rows and resets approval.</p>`,
+      "Use this draft",
+      () => {
+        d.rule = rule;
+        d.tests = [[when, expected]];
+        d.approved = false;
+        draw();
+        $('[data-field="rule"]').focus();
+      },
+    );
+  }
+}
+
 function reset() {
   stopModel();
+  void releaseGenerator();
   source = raw = notes = "";
   title = "Project brief";
   items = [];
@@ -737,6 +945,9 @@ document.addEventListener("click", async (ev) => {
     id = Number(arg) || 0,
     it = find(id);
   switch (key) {
+    case "generate":
+      requestDraft(arg as Job);
+      break;
     case "ai":
       aiReview();
       break;

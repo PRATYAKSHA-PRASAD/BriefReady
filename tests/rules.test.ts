@@ -327,3 +327,54 @@ test("avoid presenting conditional steps as independent tasks", () => {
     "Build a tool that reads a label and shows a price only if the product is available.";
   expect(analyse(s).filter((i) => i.state === "Confirmed")).toHaveLength(1);
 });
+
+import { reviewSuggestions, clean } from "../src/generate";
+test("model work requires an exact unique quote and remains unapproved", () => {
+  const s = "Build a catalogue. No payments. Add maps. Add maps.";
+  const rows = reviewSuggestions(
+    {
+      requirements: [
+        { quote: "Build a catalogue", task: "Build a searchable list" },
+        { quote: "payments", task: "Take payments" },
+        { quote: "Add maps", task: "Provide maps" },
+        { quote: "add chat", task: "Chat" },
+      ],
+    },
+    s,
+    [],
+  );
+  expect(rows).toHaveLength(1);
+  expect(rows[0].approved).toBe(false);
+  expect(rows[0].text).toBe("Build a catalogue");
+  expect(valid(rows[0], s)).toBe(true);
+  expect(brief("", s, rows, blank, "")).not.toContain("[ ]");
+});
+test("untrusted or duplicate model output has bounded effects", () => {
+  const model = {
+    questions: [
+      { question: "Who updates prices?", topic: "Price changes" },
+      { question: "Who updates prices?", topic: "Other" },
+      { question: "Invalid text", topic: "Skip" },
+    ],
+  };
+  const rows = reviewSuggestions(model, "", []);
+  expect(rows.map((i) => i.state)).toEqual(["Missing"]);
+  expect(reviewSuggestions(model, "", rows)).toEqual([]);
+  expect(clean("a".repeat(301))).toBe("");
+  expect(reviewSuggestions(null, "", [])).toEqual([]);
+});
+
+test("a model cannot turn background context into a new integration", () => {
+  const source = "Some glazes ruin other pieces if fired together.";
+  expect(
+    reviewSuggestions(
+      {
+        requirements: [
+          { quote: source, task: "Integrate with the kiln controller" },
+        ],
+      },
+      source,
+      [],
+    ),
+  ).toEqual([]);
+});

@@ -132,3 +132,136 @@ test("size comparison gets model and request suggestions", async ({
   );
   await expect(p.locator("dialog")).toContainText("Fit preference");
 });
+
+async function simulateModel(p: Page, fail = false) {
+  await p.addInitScript(
+    ({ fail }) => {
+      Object.defineProperty(window, "LanguageModel", {
+        configurable: true,
+        value: {
+          availability: async () => "available",
+          create: async () => ({
+            destroy() {},
+            prompt: async (input: string) => {
+              if (fail) throw new Error("unavailable");
+              if (input.includes("actual client reply"))
+                return JSON.stringify({
+                  rule: "Keep the earliest claim",
+                  when: "A second person claims the same item",
+                  expected: "The second claim is declined",
+                });
+              if (input.includes("two distinct possible answers"))
+                return JSON.stringify({
+                  first: {
+                    reading: "Single claim",
+                    action: "Claim",
+                    data: "Owner",
+                    dependency: "Lock",
+                  },
+                  second: {
+                    reading: "Queue",
+                    action: "Join",
+                    data: "Queue",
+                    dependency: "Availability",
+                  },
+                });
+              return JSON.stringify({
+                questions: [
+                  {
+                    topic: "Concurrent claims",
+                    question: "Can two people claim the same item?",
+                  },
+                ],
+                requirements: [
+                  { quote: "list unwanted furniture", task: "List furniture" },
+                  { quote: "process payments", task: "Take payments" },
+                ],
+              });
+            },
+          }),
+        },
+      });
+    },
+    { fail },
+  );
+}
+test("simulated browser model keeps all generated steps subject to human approval", async ({
+  page: p,
+}) => {
+  await simulateModel(p);
+  await p.goto(url);
+  await p
+    .locator("#raw")
+    .fill("Build a site for residents to list unwanted furniture.");
+  await act(p, "analyse").click();
+  await act(p, "generate:review").click();
+  await expect(p.locator("dialog")).toContainText("built-in language model");
+  await act(p, "accept").click();
+  await expect(p.locator("[data-generated]")).toHaveCount(2);
+  await expect(p.locator("dialog")).not.toContainText("Take payments");
+  for (const box of await p.locator("[data-generated]").all())
+    await box.check();
+  await act(p, "accept").click();
+  await p
+    .locator("article")
+    .filter({ hasText: "Concurrent claims" })
+    .getByText("Compare readings")
+    .click();
+  await act(p, "generate:compare").click();
+  await act(p, "accept").click();
+  await expect(p.locator("dialog")).toContainText("Single claim");
+  await act(p, "accept").click();
+  await expect(p.locator('[data-field="answer"]')).toHaveValue("");
+  await p.locator('[data-field="answer"]').fill("First claim wins");
+  await act(p, "generate:test").click();
+  await act(p, "accept").click();
+  await expect(p.locator("dialog")).toContainText("second claim is declined");
+  await act(p, "accept").click();
+  await act(p, "page:3").click();
+  await expect(p.locator("#preview")).not.toContainText(
+    "second claim is declined",
+  );
+  await act(p, "page:2").click();
+  await act(p, "sign").click();
+  await act(p, "page:3").click();
+  await expect(p.locator("#preview")).toContainText("second claim is declined");
+  await act(p, "page:2").click();
+  await p.locator('[data-field="answer"]').fill("Queue them instead");
+  await act(p, "page:3").click();
+  await expect(p.locator("#preview")).not.toContainText(
+    "second claim is declined",
+  );
+});
+test("browser generation failure preserves the review", async ({ page: p }) => {
+  await simulateModel(p, true);
+  await p.goto(url);
+  await act(p, "sample:0").click();
+  await act(p, "analyse").click();
+  await act(p, "approve:1").click();
+  await act(p, "generate:review").click();
+  await act(p, "accept").click();
+  await expect(p.locator("dialog")).toContainText("work is unchanged");
+  await act(p, "close").click();
+  await expect(act(p, "approve:1")).toContainText("Undo approval");
+});
+test("no model download before opt-in, failed download preserves existing work", async ({
+  page: p,
+}) => {
+  await p.addInitScript(() => {
+    Object.defineProperty(window, "LanguageModel", { value: undefined });
+  });
+  let downloads = 0;
+  await p.route("https://huggingface.co/**", async (r) => {
+    downloads++;
+    await r.abort();
+  });
+  await p.goto(url);
+  await act(p, "sample:0").click();
+  await act(p, "analyse").click();
+  await act(p, "generate:review").click();
+  await expect(p.locator("dialog")).toContainText("397 MB");
+  expect(downloads).toBe(0);
+  await act(p, "accept").click();
+  await expect(p.locator("dialog")).toContainText("review remains available");
+  expect(downloads).toBe(1);
+});

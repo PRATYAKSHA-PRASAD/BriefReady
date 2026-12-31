@@ -20,9 +20,19 @@ The app runs deterministic English rules in the browser. After the travel and wi
 
 The build uses a static page instead of a server framework. It uses exact source checks and manual correction. The comparison score describes differences in typed entries, so a paraphrase can inflate it. The source check establishes where words appear. Reviewers decide whether the wording actually supports the claim.
 
+### Generate drafts on the device
+
+After Review request, select **Generate drafts**. An already available browser language model can run locally. Otherwise the reviewer can opt into Qwen3 0.6B via Wllama, with a 397 MB model download plus about 10 MB of runtime files. The model sees the complete request, including clauses the rules missed. It can propose new questions and source excerpts. Selecting an excerpt still requires separate approval before checklist export.
+
+In the Decision Ledger, **Draft two readings** proposes hypothetical actions, records and dependencies. Enter an actual reply before choosing **Draft rule and test from reply**. Review the result before replacing any manual work. Updating the answer invalidates approval.
+
+The change from the original plan addresses unfamiliar projects while retaining local processing. The core workflow can run immediately without either model. Generation may take minutes or fail on constrained devices. The deployed site downloads model assets only on demand. Client text is processed in the browser. See [models, attribution and testing](docs/ai/generator/README.md).
+
 ## Test evidence and limitations
 
-82 Vitest checks passed. The same 25 Playwright cases passed in Chrome and Edge on Windows. The suite covers approval resets, editing, copy and download, inert markup, narrow layouts and missing evidence. See tests/app.spec.ts, tests/ai.spec.ts and tests/rules.test.ts.
+The automated browser suite uses simulated native generation responses and exercises the real MiniLM model. A separate Chrome smoke test uses real Qwen weights served from a verified local file. An initial run proposed a kiln integration absent from the request. This led to restricting AI checklist candidates to exact excerpts. Human review remains necessary for meaning and relevance.
+
+85 Vitest checks passed. The same 28 Playwright cases passed in Chrome and Edge on Windows. The suite covers approval resets, editing, copy and download, inert markup, narrow layouts and missing evidence. See tests/app.spec.ts, tests/ai.spec.ts and tests/rules.test.ts.
 
 Across 12 synthetic requests, confirmed drafts contained 18 of 18 labelled phrases. The expected blocker category appeared in the first two questions for 10 of 10 labelled blockers. Both clear cases produced no questions. The evaluation checks that all automatic confirmations have matching source spans and that no checklist entry appears before approval. This cannot establish that every human-approved item is supported. The examples have been reused for regression testing. No freelancer interviews or usability study are claimed.
 
