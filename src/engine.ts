@@ -84,6 +84,86 @@ function splitTasks(text: string): string[] {
         : "Include " + v,
   );
 }
+// Keep actor changes separate from a second verb belonging to the same actor.
+// Decline a partial parse if a condition, alternative or unknown actor would be lost.
+function actorTasks(q: string) {
+  const tasks: { text: string; quote: string; offset: number }[] = [];
+  if (
+    !/\b(?:can|should|must|to|let|allow)\b/i.test(q) ||
+    /\b(?:or|unless|only if|if|except|not|cannot|can't|never|instead|once|after|before|as soon as|may|might|maybe|optionally|without|asap|soon|only|so that)\b/i.test(
+      q,
+    )
+  )
+    return [];
+  const roleBoundary =
+    /(?:,?\s+(?:and|while|whereas|then|&)\s+|,\s*)(?=(?:[\w'-]+\s+){1,9}(?:can|should|must|will be able to|are able to)\s+)/gi;
+  const clauses = q.split(roleBoundary);
+  let from = 0;
+  for (const clause of clauses) {
+    const offset = q.indexOf(clause, from);
+    from = offset + clause.length;
+    const cut = clause.replace(
+      /^(?:(?!\b(?:can|must|should)\b).)*?\b(?:where|allowing|allows?|lets?|enables?|for)\s+/i,
+      "",
+    );
+    const parts =
+      cut.match(
+        /^(.{1,85}?)\s+(?:can|should|must|will be able to|are able to)\s+(.+)$/i,
+      ) ?? cut.match(/^(.{1,85}?)\s+to\s+(.+)$/i);
+    if (!parts) return [];
+    const actor = parts[1]
+      .replace(/^(?:all (?:of )?(?:the )?|the )/i, "")
+      .replace(
+        /\s+(?:getting|coming|attending|who|using|going|that|invited|visiting)\b.*$/i,
+        "",
+      )
+      .trim();
+    if (
+      !actor ||
+      actor.split(/\s+/).length > 4 ||
+      /\b(?:make|need|create|build|want|and|design|to|will|can|add|app|platform|website|should|must|let|enable|view|see|upload|edit)\b/i.test(
+        actor,
+      )
+    )
+      return [];
+    const subject = actor[0].toUpperCase() + actor.slice(1);
+    const verbs = parts[2].split(
+      /(?:,?\s+(?:and|then|&)\s+|,\s*)(?=(?:(?:can|also|then)\s+)*(?:grade|place|see|view|browse|access|find|post|publish|create|add|join|request|submit|review|approve|reject|accept|decline|reserve|claim|pledge|contribute|donate|pay|buy|purchase|comment|share|send|edit|delete|remove|update|track|manage|search|download|upload|save|select|choose|rate|respond|reply|compare|book|cancel|order|report|flag|mark|assign|collect|receive|sign|vote|filter|export|print|check|return|schedule|monitor)\b)/i,
+    );
+    // "view and edit records" shares an object. Preserve it for both actions.
+    const shared = verbs.at(-1)!.match(/^\w+\s+(.+)$/)?.[1];
+    let start = offset;
+    for (const [idx, verb] of verbs.entries()) {
+      let action = verb
+        .replace(/^(?:(?:can|also|then)\s+)+/i, "")
+        .replace(/\s+accordingly$/i, "");
+      if (/^contribute$/i.test(action) && /\bwish[ -]?list\b/i.test(clause))
+        action += " toward wishlist items";
+      if (!action || /\b(?:can|must|should|would|could)\b/i.test(action))
+        return [];
+      const pos = q.indexOf(
+        verb,
+        idx ? start : offset + clause.length - parts[2].length,
+      );
+      if (pos < 0) return [];
+      start = pos + verb.length;
+      const needsObject =
+        /^(?:view|see|create|edit|approve|reject|add|download|upload|manage|delete|review|save|print|share|update)$/i.test(
+          action,
+        );
+      if (needsObject && !shared) return [];
+      if (needsObject) action += " " + shared;
+      const end = needsObject ? offset + clause.length : start;
+      tasks.push({
+        text: subject + " can " + action,
+        quote: q.slice(offset, end),
+        offset,
+      });
+    }
+  }
+  return tasks.length > 1 ? tasks : [];
+}
+
 export function analyse(raw: string) {
   const list: Item[] = [];
   const seen = new Set<string>();
@@ -322,10 +402,15 @@ export function analyse(raw: string) {
               );
             }
           }
-          for (const task of category === "Deliverable"
-            ? splitTasks(label)
-            : [label])
-            if (task) add("Confirmed", task, q, at, category);
+          const actions =
+            category === "Deliverable" && label && !date ? actorTasks(q) : [];
+          for (const a of actions)
+            add("Confirmed", a.text, a.quote, at + a.offset, category);
+          if (!actions.length)
+            for (const task of category === "Deliverable"
+              ? splitTasks(label)
+              : [label])
+              if (task) add("Confirmed", task, q, at, category);
         }
       }
       for (const [re, kind, title, ask, priority] of cues) {
@@ -650,13 +735,167 @@ function clarifyWorkflow(
     "What should happen automatically, and which actions require someone’s approval?",
     1,
   );
-  probe(
-    /\b(?:upload(?:s|ing)?|import(?:s|ing)?)\b/i,
-    "files",
-    "File requirements",
-    "Which file types and sizes are allowed, and how should invalid files be handled?",
-    2,
-  );
+  const registry =
+    /\b(?:wish[ -]?lists?|gift (?:lists?|registr(?:y|ies))|wedding registr(?:y|ies))\b/i;
+  const contribution =
+    /\b(?:contribut(?:e|ing|ions?)|chip in|pitch in|donat(?:e|ions?)|pledge)\b/i;
+  const giftList = registry.test(evidence);
+  const hasContribution = contribution.test(evidence);
+  const file =
+    /\b(?:files?|pdfs?|csv|xlsx?|spreadsheets?|documents?|photos?|images?|jpg|png|videos?|attachments?|resumes?|certificates?|scans?)\b/i;
+  const upload = /\b(?:upload(?:s|ing)?|import(?:s|ing)?)\b/i;
+  const roles = [
+    ...new Set(
+      workItems
+        .map((i) => i.text.match(/^([\w'-]+(?: [\w'-]+){0,3}) can /i)?.[1])
+        .filter((x): x is string => !!x),
+    ),
+  ];
+  if (
+    hasContribution &&
+    !/\b(?:pledges? only|cash only|reserve (?:a |an )?(?:gift|item) only|contribute (?:money|cash|funds|code|articles|photos|ideas|content|items)|by (?:card|bank transfer)|pay via)\b/i.test(
+      evidence,
+    )
+  ) {
+    probe(
+      contribution,
+      giftList ? "giftMethod" : "contribution",
+      "Contribution method",
+      giftList
+        ? "Should guests reserve a gift, contribute part of its price, or pay for it in full?"
+        : "What can people contribute, and what should count as a completed contribution?",
+      -1,
+    );
+  }
+  const accessKnown =
+    /\b(?:public(?:ly)?|anyone with (?:a |the )?link|invitation.only|private link|invite code|unique link|invited guests only|sign[ -]?in required|logged.in users only|access code)\b/i.test(
+      raw,
+    );
+  if (
+    giftList &&
+    !accessKnown &&
+    /\b(?:guests?|visitors?|view|see|browse|share|friends|family|invitees)\b/i.test(
+      evidence,
+    )
+  )
+    add(
+      "Missing",
+      "Wishlist access",
+      "",
+      -1,
+      "registryAccess",
+      "How should guests open the wishlist — through a shared link, a personal invitation or a sign-in?",
+      0,
+    );
+  if (
+    giftList &&
+    /\b(?:contribut\w*|pledge|chip in|buy|purchase|reserve|claim)\b/i.test(
+      evidence,
+    ) &&
+    !/\b(?:sold out|already (?:reserved|claimed)|duplicate|first come|fully funded|locking|simultaneous)\b/i.test(
+      raw,
+    )
+  )
+    add(
+      "Missing",
+      "Duplicate gift handling",
+      "",
+      -1,
+      "duplicateGift",
+      "If two guests choose the same gift at once, should the second choice be blocked or can they share the cost?",
+      1,
+    );
+  if (
+    giftList &&
+    hasContribution &&
+    !/\b(?:anonymous|anonymously|hide (?:names|amounts)|visible to|private contributions)\b/i.test(
+      raw,
+    )
+  )
+    add(
+      "Missing",
+      "Contribution privacy",
+      "",
+      -1,
+      "privacy",
+      "Who can see each guest’s name and contribution — the couple, other guests, or both?",
+      3,
+    );
+  const uploadSource = workItems.find((i) => upload.test(i.quote))?.quote;
+  if (uploadSource) {
+    if (file.test(uploadSource)) {
+      if (!/\b\d+\s*(?:kb|mb|gb)\b/i.test(uploadSource))
+        probe(
+          upload,
+          "files",
+          "File requirements",
+          "Which file types and sizes are allowed, and how should invalid files be handled?",
+          2,
+        );
+    } else if (
+      !/\b(?:manually|item by item|paste links|by hand|via a link)\b/i.test(
+        uploadSource,
+      )
+    )
+      probe(
+        upload,
+        giftList ? "registryEntry" : "entryMethod",
+        "Entry method",
+        giftList
+          ? "How should couples add gifts — enter items in the app, paste product links or import an existing list?"
+          : "Should users enter details directly, share a link or import a file?",
+        2,
+      );
+  }
+  if (!giftList && roles.length >= 2) {
+    const [first, second] = roles;
+    if (
+      !accessKnown &&
+      /\b(?:view|see|download|browse|access|read|edit|review|approve|manage|claim)\b/i.test(
+        evidence,
+      )
+    ) {
+      add(
+        "Missing",
+        "Visibility between roles",
+        "",
+        -1,
+        "visibility",
+        "Can " +
+          second.toLowerCase() +
+          " access everything from " +
+          first.toLowerCase() +
+          ", or only entries shared with them?",
+        1,
+      );
+    }
+    if (
+      !/\b(?:notify|notification|confirmation|status|automatically|instantly|immediately|after approval)\b/i.test(
+        evidence,
+      )
+    ) {
+      const step = workItems
+        .find((i) => i.text.startsWith(second + " can "))
+        ?.text.slice(second.length + 5);
+      if (step)
+        add(
+          "Missing",
+          "Handoff between roles",
+          "",
+          -1,
+          "handoff",
+          "When " +
+            second.toLowerCase() +
+            " " +
+            step +
+            ", what should " +
+            first.toLowerCase() +
+            " see or be able to do next?",
+          2,
+        );
+    }
+  }
+
   // Unknown vocabulary cannot establish completeness. Ask for a concrete example
   // when a broad product or workflow is present and no stronger cues fired.
   if (

@@ -190,3 +190,74 @@ test("avoid probes for explicitly excluded travel", () =>
   expect(
     questions(analyse("Build a static page. No flight bookings. No cabs.")),
   ).toEqual([]));
+
+test("separate creator, viewer and contributor without inferring payment or files", () => {
+  const s =
+    "Build an app for couples getting married to upload a wish list and the guests coming to the reception can see the wish list and contribute accordingly";
+  const rows = analyse(s);
+  expect(
+    rows.filter((r) => r.category === "Deliverable").map((r) => r.text),
+  ).toEqual([
+    "Couples can upload a wish list",
+    "Guests can see the wish list",
+    "Guests can contribute toward wishlist items",
+  ]);
+  expect(questions(rows).map((r) => r.category)).toEqual([
+    "giftMethod",
+    "registryAccess",
+    "duplicateGift",
+    "registryEntry",
+    "privacy",
+  ]);
+  expect(rows.every((r) => r.state === "Missing" || valid(r, s))).toBe(true);
+});
+test("distinguish actual files from upload as a general verb", () => {
+  expect(has("Couples can upload a wishlist as a PDF.", "files")).toBe(true);
+  expect(has("Vendors can upload their product listings.", "files")).toBe(
+    false,
+  );
+  expect(has("Vendors can upload their product listings.", "entryMethod")).toBe(
+    true,
+  );
+});
+test("skip questions about an established access method", () => {
+  expect(
+    has("Guests can see a wishlist through a private link.", "registryAccess"),
+  ).toBe(false);
+});
+test("preserve shared object and exact source offsets", () => {
+  const s =
+    "Build a site where writers can submit stories and editors can view and edit stories.";
+  const rows = analyse(s);
+  expect(
+    rows.filter((r) => r.state === "Confirmed").map((r) => r.text),
+  ).toEqual([
+    "Writers can submit stories",
+    "Editors can view stories",
+    "Editors can edit stories",
+  ]);
+  expect(rows.every((r) => r.state === "Missing" || valid(r, s))).toBe(true);
+  expect(questions(rows).map((r) => r.category)).toEqual([
+    "visibility",
+    "handoff",
+  ]);
+});
+test("do not detach a conditional action", () => {
+  const rows = analyse(
+    "Guests can see the list and contribute only if invited.",
+  );
+  expect(rows.filter((i) => i.state === "Confirmed")).toHaveLength(1);
+});
+test("cross-role checks use the roles in unfamiliar requests", () => {
+  const qs = questions(
+    analyse(
+      "Design a portal where beekeepers can post hive records and inspectors can review entries.",
+    ),
+  );
+  expect(
+    qs.some(
+      (i) =>
+        i.question.includes("inspectors") && i.question.includes("beekeepers"),
+    ),
+  ).toBe(true);
+});

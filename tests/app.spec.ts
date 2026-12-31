@@ -229,3 +229,29 @@ test("find and review booking questions on a phone", async ({ page: p }) => {
   await act(p, "page:3").click();
   await expect(p.locator("#preview")).toContainText("group quote");
 });
+
+test("a gift registry stays open to interpretation until the reviewer decides", async ({
+  page: p,
+}) => {
+  await p
+    .locator("#raw")
+    .fill(
+      "Make an app for couples to upload a wishlist and guests can view the wishlist and contribute accordingly.",
+    );
+  await act(p, "analyse").click();
+  await expect(p.locator(".questions li").first()).toContainText(
+    "reserve a gift",
+  );
+  await expect(p.locator(".questions")).not.toContainText("file types");
+  await act(p, "approve:2").click();
+  await p.locator(".questions li").first().getByText("Record reply").click();
+  await act(p, "compare").click();
+  await expect(field(p, "options:0")).toHaveValue("Reserve a gift");
+  await expect(field(p, "answer")).toHaveValue("");
+  await act(p, "page:3").click();
+  await expect(p.locator("pre")).toContainText(
+    "[ ] Guests can view the wishlist",
+  );
+  await expect(p.locator("pre")).not.toContainText("[ ] Guests can contribute");
+  await expect(p.locator("pre")).not.toContainText("Payment processing");
+});

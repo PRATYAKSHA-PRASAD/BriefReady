@@ -2,6 +2,41 @@ import type { Item } from "./engine";
 type Suggestion = { names: string[]; rows: string[][]; check: string };
 export function suggestion(item: Item): Suggestion | undefined {
   switch (item.category) {
+    case "giftMethod":
+      return {
+        names: ["Reserve a gift", "Fund a gift"],
+        rows: [
+          ["Claim an available item", "Choose an amount and pay"],
+          [
+            "Reservation and guest reference",
+            "Contributions and remaining balance",
+          ],
+          ["Shared availability record", "Payment processing and refunds"],
+        ],
+        check:
+          "Two guests select the last gift at the same time. What should each see, and can the total exceed the price?",
+      };
+    case "registryAccess":
+      return {
+        names: ["Shared link", "Individual invitations"],
+        rows: [
+          ["Open the same link", "Open a personal invitation"],
+          ["Wishlist link", "Guest invitations and access status"],
+          ["Link distribution", "Invitation delivery and validation"],
+        ],
+        check:
+          "If someone forwards an invitation, should the recipient be able to see the list?",
+      };
+    case "registryEntry":
+      return {
+        names: ["Enter items", "Import a list"],
+        rows: [
+          ["Enter each gift directly", "Choose a list to import"],
+          ["Individual gift records", "Parsed items and import errors"],
+          ["Form validation", "Import format and parser"],
+        ],
+        check: "What should happen when an item has no price or appears twice?",
+      };
     case "bookingFlow":
       return {
         names: ["Collect requests", "Issue tickets"],

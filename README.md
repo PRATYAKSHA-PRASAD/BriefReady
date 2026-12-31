@@ -28,13 +28,13 @@ To use installed Chrome or Edge, set BROWSER_CHANNEL to chrome or msedge before 
 
 ## How it works
 - src/guidance.ts identifies gaps in quote coverage and offers example interpretations and test prompts. These stay separate from client answers.
-- src/engine.ts splits clauses, matches English cues, preserves source offsets, flags missing ownership, uncertainty, exclusions and some conflicts, and builds the export from current approvals.
+- src/engine.ts splits clauses and common multi-role actions, matches English cues, preserves source offsets, flags missing ownership, uncertainty, exclusions and some conflicts, and builds the export from current approvals.
 - src/main.ts handles the editor, manual findings, quote links, questions, one decision and editable test rows. Each linked approval is removed on edit. Switching decisions requires confirmation if there is entered work.
 - src/style.css and src/art.ts provide the responsive workspace, local fonts and original SVG illustration. Vite bundles the app, styles, fonts and icons into one HTML file.
 - No network service processes requests. Inputs are escaped for display. Content stays in memory unless copied or downloaded. Clear or close the tab to discard it. A downloaded text file is for reading, not restoration.
 
 ## Evaluation
-70 Vitest checks passed and 19 Playwright tests passed in each of Chrome and Edge on Windows. Browser tests include clipboard and file export, manual corrections, reset, approval invalidation, markup handling, a network check and widths of 360, 390, 768 and 1280 CSS pixels.
+76 Vitest checks passed and 20 Playwright tests passed in each of Chrome and Edge on Windows. Browser tests include clipboard and file export, manual corrections, reset, approval invalidation, markup handling, a network check and widths of 360, 390, 768 and 1280 CSS pixels.
 
 The 12 synthetic requests in tests/heldout.json were labelled before engine development. On the initial run 18/18 labelled phrases appeared in confirmed drafts and 10/10 expected blocker categories were in the first two questions. The two clear requests had no automatic questions. See tests/results.txt for the latest rerun. The test counts phrase containment, not separate tasks, and categories, not question quality. It does not establish semantic accuracy, user satisfaction, or zero unsupported items after human approval. These are synthetic examples, not client data or interviews.
 
