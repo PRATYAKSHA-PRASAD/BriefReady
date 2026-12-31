@@ -2,6 +2,40 @@ import type { Item } from "./engine";
 type Suggestion = { names: string[]; rows: string[][]; check: string };
 export function suggestion(item: Item): Suggestion | undefined {
   switch (item.category) {
+    case "bookingFlow":
+      return {
+        names: ["Collect requests", "Issue tickets"],
+        rows: [
+          ["Send a group enquiry", "Select a fare and confirm"],
+          [
+            "Trip details and contact",
+            "Passenger records and booking references",
+          ],
+          ["Organiser follows up", "Airline booking provider"],
+        ],
+        check:
+          "If the fare changes during confirmation, what must the traveller see before committing?",
+      };
+    case "group":
+      return {
+        names: ["Invite a group", "Match individuals"],
+        rows: [
+          ["Share an invitation", "Enter preferences and join a match"],
+          ["Invite list", "Preferences and group assignments"],
+          ["Group organiser", "Matching rules and availability"],
+        ],
+        check: "What if a group loses a member just before confirmation?",
+      };
+    case "transfer":
+      return {
+        names: ["Shared ride", "Individual rides"],
+        rows: [
+          ["Join a pickup group", "Select a personal pickup"],
+          ["Seat count and shared route", "Individual trip details"],
+          ["Vehicle capacity and timing", "Ride availability"],
+        ],
+        check: "How should a late arrival affect other passengers?",
+      };
     case "identity":
       return /vote/i.test(item.question)
         ? {

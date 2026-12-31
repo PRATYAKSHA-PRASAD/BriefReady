@@ -212,3 +212,20 @@ test("unmarked passage can be reviewed without retyping", async ({
   await act(p, "gap:0").click();
   await expect(field(p, "phrase")).toHaveValue(/The sky is blue/);
 });
+test("find and review booking questions on a phone", async ({ page: p }) => {
+  await p.setViewportSize({ width: 360, height: 740 });
+  await p
+    .locator("#raw")
+    .fill(
+      "Build a website to book flights in bulk and cabs for families, minimising costs.",
+    );
+  await act(p, "analyse").click();
+  await act(p, "jumpQuestions").click();
+  await expect(p.locator(".askbox h2")).toBeInViewport();
+  await expect(p.locator(".questions li")).toHaveCount(5);
+  await p.locator(".questions li").first().getByText("Record reply").click();
+  await act(p, "compare").click();
+  await expect(field(p, "options:0")).toHaveValue("Collect requests");
+  await act(p, "page:3").click();
+  await expect(p.locator("#preview")).toContainText("group quote");
+});

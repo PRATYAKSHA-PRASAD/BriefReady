@@ -233,7 +233,7 @@ function review() {
   const qs = open();
   const missing = uncovered(source, items);
   const approved = items.filter((i) => i.approved || linked(d, i)).length;
-  const progress = `<div class="progress" aria-label="Findings summary">${states.map((st) => `<button data-action="show:${st}" aria-pressed="${filter === st}" class="badge ${st}">${ic(stateIcons[states.indexOf(st)])}${items.filter((i) => i.state === st).length} ${st}</button>`).join("")}<span>${approved} approved for export</span></div>`;
+  const progress = `<div class="progress" aria-label="Findings summary">${states.map((st) => `<button data-action="show:${st}" aria-pressed="${filter === st}" class="badge ${st}">${ic(stateIcons[states.indexOf(st)])}${items.filter((i) => i.state === st).length} ${st}</button>`).join("")}${qs.length ? btn("jumpQuestions", qs.length + " client question" + (qs.length === 1 ? "" : "s"), "arrow-down", "outline small") : ""}<span>${approved} approved for export</span></div>`;
   const unmarked = missing.length
     ? `<details class="unmarked"><summary>${missing.length} unmarked passage${missing.length === 1 ? "" : "s"} to check</summary><p>These words have no linked finding. Choose a passage to add one if needed.</p>${missing
         .slice(0, 30)
@@ -250,7 +250,7 @@ function review() {
     progress +
     `<div class="workspace reviewing"><div class="side"><section class="paper pad sourcebox"><div class="row"><h2>Original request</h2>${btn("page:0", "Edit", "pen-line", "small ghost")}</div>
  <div id="source" tabindex="0">${original()}</div>${unmarked}<small>Select text to link it to a new finding.</small>${btn("add", "Add finding", "plus", "outline full")}</section>
- <section class="paper pad askbox"><div class="row"><h2>Client questions</h2>${btn("copyQ", "Copy", "copy", "small ghost", "", !qs.length)}</div><ol class="questions">${qs.map((i, j) => `<li>${e(i.question)}<div class="actions">${btn("resolve:" + i.id, "Record reply", "", "small ghost")}${j ? btn("up:" + i.id, "Move up", "arrow-up", "small ghost") : ""}</div></li>`).join("") || "<p>No open questions.</p>"}</ol></section></div>
+ <section class="paper pad askbox"><div class="row"><h2>Client questions</h2>${btn("copyQ", "Copy", "copy", "small ghost", "", !qs.length)}</div><ol class="questions">${qs.map((i, j) => `<li>${e(i.question)}<div class="actions">${btn("resolve:" + i.id, "Record reply", "", "small ghost")}${j ? btn("up:" + i.id, "Move up", "arrow-up", "small ghost") : ""}</div></li>`).join("") || "<p>No open questions detected. Check the main steps and edge cases. Use Add finding to record anything missing.</p>"}</ol></section></div>
  <section class="results"><div class="row"><h2>Findings (${items.length})</h2><select id="filter" aria-label="Filter findings">${["All", ...states].map((f) => `<option ${filter === f ? "selected" : ""} value="${f}">${f === "All" ? "All findings" : f + " (" + items.filter((i) => i.state === f).length + ")"}</option>`).join("")}</select></div>
  ${
    items
@@ -595,6 +595,13 @@ document.addEventListener("click", async (ev) => {
     case "print":
       window.print();
       break;
+    case "jumpQuestions": {
+      const target = $(".askbox h2");
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "center" });
+      break;
+    }
     case "gap":
       edit(0, uncovered(source, items)[id]);
       break;

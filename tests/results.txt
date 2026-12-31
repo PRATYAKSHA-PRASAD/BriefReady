@@ -18,7 +18,10 @@ Add a product gallery and images to our site.
  2/2 hit [ 'Who will supply the images?' ]
 Create a booking page. Launch on 6 March. Launch on 8 March.
  Create a booking page
- 1/1 hit [ 'Which date applies to each milestone: 6 march, 8 march?' ]
+ 1/1 hit [
+  'Which date applies to each milestone: 6 march, 8 march?',
+  'Is a reservation confirmed immediately or after approval? What happens if two people request the last spot?'
+]
 We need a mobile app. Due 12/04/2027. Deadline 19/04/2027.
  We need a mobile app
  1/1 hit [ 'Which date applies to each milestone: 12/04/2027, 19/04/2027?' ]

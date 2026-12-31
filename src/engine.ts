@@ -270,6 +270,39 @@ export function analyse(raw: string) {
               ? "Deadline"
               : "Deliverable";
           let label = desc;
+          if (
+            category === "Deliverable" &&
+            !date &&
+            /\b(?:flights?|air tickets?|plane tickets?)\b/i.test(desc) &&
+            /\b(?:cabs?|taxis?|shuttles?)\b/i.test(desc) &&
+            /\bbook(?:ing|s)?\b/i.test(desc) &&
+            !/\b(?:or|not|without|except|maybe|optional|no)\b/i.test(desc)
+          ) {
+            const ride = desc.match(/\b(?:cabs?|taxis?|shuttles?)\b/i)![0];
+            const flight = desc.match(
+              /\b(?:flight tickets?|flights?|air tickets?|plane tickets?)\b/i,
+            )![0];
+            const inBulk =
+              /\b(?:in bulk|bulk|group|together|altogether)\b/i.test(desc);
+            const web = /\bwebsite\b/i.test(desc);
+            add(
+              "Confirmed",
+              (web ? "Build a website to book " : "Book ") +
+                flight.toLowerCase() +
+                (inBulk ? " for a group" : ""),
+              q,
+              at,
+              "Deliverable",
+            );
+            add(
+              "Confirmed",
+              "Include " + ride.toLowerCase() + " in the booking process",
+              q,
+              at,
+              "Deliverable",
+            );
+            label = "";
+          }
           if (date && category === "Deliverable") {
             const match = desc.match(
               /\s+(?:by|before|due|on|launch|for delivery by|to launch by)\s+(?=\d|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i,
@@ -292,7 +325,7 @@ export function analyse(raw: string) {
           for (const task of category === "Deliverable"
             ? splitTasks(label)
             : [label])
-            add("Confirmed", task, q, at, category);
+            if (task) add("Confirmed", task, q, at, category);
         }
       }
       for (const [re, kind, title, ask, priority] of cues) {
@@ -424,7 +457,271 @@ export function analyse(raw: string) {
       "What exactly should be delivered?",
       0,
     );
+  clarifyWorkflow(list, raw, add);
   return list.map((it, index) => ({ ...it, id: index + 1 }));
+}
+function clarifyWorkflow(
+  list: Item[],
+  raw: string,
+  add: (
+    state: State,
+    text: string,
+    quote: string,
+    start: number,
+    kind: string,
+    ask: string,
+    rank: number,
+  ) => void,
+) {
+  // Ask about operational choices only when the client actually mentions the activity.
+  // Use source spans from positive work, never from an exclusion or an optional idea.
+  const workItems = list.filter(
+    (i) => i.state === "Confirmed" && i.category === "Deliverable",
+  );
+  const evidence = workItems.map((i) => i.quote).join(" ");
+  const probe = (
+    re: RegExp,
+    kind: string,
+    label: string,
+    ask: string,
+    rank: number,
+  ) => {
+    for (const i of workItems) {
+      const hit = re.exec(i.quote);
+      if (!hit) continue;
+      add(
+        "Unclear",
+        label + " - “" + hit[0] + "”",
+        hit[0],
+        i.start + hit.index,
+        kind,
+        ask,
+        rank,
+      );
+      return;
+    }
+  };
+  const booking =
+    /\b(?:book(?:ing|s|ings)?|reserv(?:e|ations?)|purchas(?:e|ing)|buy(?:ing)?)\b/i;
+  const flights =
+    /\b(?:flights?|airfares?|airline tickets?|air tickets?|plane tickets?)\b/i;
+  const cabs =
+    /\b(?:cabs?|taxi(?:s|es)?|rides?|airport transfers?|shuttles?)\b/i;
+  const group =
+    /\b(?:in bulk|bulk|group(?:s)?|together|jointly|pool(?:ed|ing)?|altogether|shared|split fares?)\b/i;
+  const travel = flights.test(evidence) && booking.test(evidence);
+  const shared = group.test(evidence);
+  if (
+    travel &&
+    !/\b(?:redirect|link out|request only|enquiry only|issue tickets directly|direct ticketing)\b/i.test(
+      raw,
+    )
+  )
+    probe(
+      flights,
+      "bookingFlow",
+      "Flight booking",
+      "Should the site issue flight tickets, redirect to an airline, or collect requests for a group quote?",
+      -1,
+    );
+  if (
+    shared &&
+    booking.test(evidence) &&
+    !/\b(?:pre.?formed groups?|invite.only|automatic matching|match by|fixed groups?)\b/i.test(
+      raw,
+    )
+  )
+    probe(
+      group,
+      "group",
+      "Group formation",
+      travel
+        ? "Does one organiser book for a known group, or should the site match travellers by route and date?"
+        : "Does one organiser reserve for everyone, or should individuals join and confirm separately?",
+      0,
+    );
+  if (
+    cabs.test(evidence) &&
+    booking.test(evidence) &&
+    !/\b(?:private cab|separate cab for each|shared cabs?|individual transfers?)\b/i.test(
+      raw,
+    )
+  )
+    probe(
+      cabs,
+      "transfer",
+      "Ride arrangements",
+      travel
+        ? "Should travellers share a cab based on arrival time and destination, or book separate rides?"
+        : "Should people share a ride, and which pickup points and time windows are compatible?",
+      1,
+    );
+  if (
+    shared &&
+    booking.test(evidence) &&
+    !/\b(?:pay individually|pays? separately|one person pays|organiser pays|organizer pays|each pays|split equally|no payments?|without payments?)\b/i.test(
+      raw,
+    )
+  )
+    add(
+      "Missing",
+      "Group payment and cancellations",
+      "",
+      -1,
+      "groupPayment",
+      "Who pays for the group, and what happens to everyone’s price if one person cancels?",
+      3,
+    );
+  if (
+    !/\b(?:baseline|compared (?:with|to)|at least \d+%|maximum (?:price|cost))\b/i.test(
+      raw,
+    )
+  )
+    probe(
+      /\b(?:minimi[sz]\w*|cheapest|lowest (?:price|cost|fare)|low.cost|affordable|budget.friendly|cost.effective|sav(?:e|ing) (?:on |the )?(?:costs?|money|expenses?)|reduc\w* (?:\w+ ){0,2}(?:costs?|expenses?|fares?))\b/i,
+      "savings",
+      "Cost target",
+      travel && cabs.test(evidence)
+        ? "Should we compare the combined flight and cab price per person against booking each separately? Which fees count?"
+        : "Which total cost should we compare, and what baseline or budget defines success?",
+      2,
+    );
+  if (
+    booking.test(evidence) &&
+    !travel &&
+    !shared &&
+    !/\b(?:instant confirmation|manually approved|request only|redirect|automatically confirmed)\b/i.test(
+      raw,
+    )
+  )
+    probe(
+      /\b(?:book(?:ing|s|ings)?|reserv(?:e|ations?))\b/i,
+      "availability",
+      "Reservation confirmation",
+      "Is a reservation confirmed immediately or after approval? What happens if two people request the last spot?",
+      1,
+    );
+  probe(
+    /\b(?:swap|exchange|trade|barter|lend|borrow|rent|rental|hire)\b/i,
+    "exchange",
+    "Handover and returns",
+    "How do both parties confirm the handover, and what should happen if one person backs out?",
+    1,
+  );
+  probe(
+    /\b(?:approve|moderate|verify|review and accept|approval workflow)\b/i,
+    "approval",
+    "Review authority",
+    "Who is allowed to make the decision, and can a rejected request be revised and resubmitted?",
+    1,
+  );
+  if (!/\b(?:match by|rank by|based on|sorted by|exact match)\b/i.test(raw))
+    probe(
+      /\b(?:match(?:ing|es)?|recommend(?:s|ing|ations?)?|suggest(?:ions?|s)?|rank(?:ing)?|pair(?:ing)?|assign(?:s|ing)?|allocat(?:e|ion))\b/i,
+      "matching",
+      "Selection rules",
+      "Which criteria determine a suitable result, and what should happen if none qualify?",
+      1,
+    );
+  if (
+    !/\b(?:every \d+|daily|weekly|hourly|once a day|manually updated)\b/i.test(
+      raw,
+    )
+  )
+    probe(
+      /\b(?:real[ -]?time|live (?:data|tracking|updates?|prices?|feed|scores?)|track(?:ing)?|monitor(?:ing)?|dashboard|sync(?:ing)?)\b/i,
+      "data",
+      "Data source and freshness",
+      "Where will the data come from, how often should it refresh, and what should users see if it is unavailable?",
+      2,
+    );
+  if (!/\b(?:email|sms|push notification|whatsapp|in.app)\b/i.test(raw))
+    probe(
+      /\b(?:notif(?:y|ications?)|alerts?|remind(?:ers?)?)\b/i,
+      "notify",
+      "Notification delivery",
+      "Which event triggers a message, who receives it, and through which channel?",
+      1,
+    );
+  probe(
+    /\b(?:automate|automatic(?:ally)?|smart|AI.powered|optimis\w*|optimiz\w*)\b/i,
+    "automation",
+    "Automation limits",
+    "What should happen automatically, and which actions require someone’s approval?",
+    1,
+  );
+  probe(
+    /\b(?:upload(?:s|ing)?|import(?:s|ing)?)\b/i,
+    "files",
+    "File requirements",
+    "Which file types and sizes are allowed, and how should invalid files be handled?",
+    2,
+  );
+  // Unknown vocabulary cannot establish completeness. Ask for a concrete example
+  // when a broad product or workflow is present and no stronger cues fired.
+  if (
+    !questions(list).some(
+      (i) =>
+        !["date", "style", "speed", "device", "quantity"].includes(i.category),
+    ) &&
+    workItems.length
+  ) {
+    const broad =
+      /\b(?:app(?:lication)?|web[ -]?site|site|platform|system|tool|portal|software|service|solution|marketplace|product|bot)\b/i;
+    const target =
+      workItems.find(
+        (i) =>
+          broad.test(i.quote) ||
+          i.quote.split(/\s+/).length >= 8 ||
+          /\b(?:users?|customers?|people|to \w+|for \w+)\b/i.test(i.quote),
+      ) || (workItems.length === 1 ? workItems[0] : undefined);
+    const specific =
+      workItems.length >= 2 ||
+      /^(?:build|add|create|make) (?:a |an )?(?:page|map|button|logo|gallery|form|newsletter|blog|menu)$/i.test(
+        target?.quote ?? "",
+      ) ||
+      list.some(
+        (i) =>
+          i.category === "Owner" ||
+          i.category === "Deadline" ||
+          i.state === "Excluded",
+      ) ||
+      /\b(?:static|single|only|exactly|read.only|as supplied)\b/i.test(
+        evidence,
+      );
+    if (
+      target &&
+      (!questions(list).length || target.quote.split(/\s+/).length >= 8) &&
+      (!specific ||
+        (!/\b(?:static|single|only|exactly|read.only)\b/i.test(evidence) &&
+          target.quote.split(/\s+/).length >= 9))
+    ) {
+      const topic =
+        target.quote.split(/\s+/).slice(0, 11).join(" ") +
+        (target.quote.split(/\s+/).length > 11 ? "…" : "");
+      add(
+        "Missing",
+        "First working example",
+        "",
+        -1,
+        "journey",
+        "For “" +
+          topic +
+          "”, what should someone do first, and what result would show it worked?",
+        4,
+      );
+      if (broad.test(target.quote) || target.quote.split(/\s+/).length >= 8)
+        add(
+          "Missing",
+          "First release boundaries",
+          "",
+          -1,
+          "boundary",
+          "Which steps must work inside the product at launch, and which can be handled manually or elsewhere?",
+          5,
+        );
+    }
+  }
 }
 export const questions = (items: Item[]) =>
   items

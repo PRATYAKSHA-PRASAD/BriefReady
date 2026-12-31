@@ -156,3 +156,37 @@ test("a stale quote cannot reach the checklist", () => {
   items[0].approved = true;
   expect(brief("", "Build a blog.", items, blank, "")).not.toContain("[ ]");
 });
+test("group travel separates requirements from booking assumptions", () => {
+  const s =
+    "Create a website to book flights in bulk and cabs for families, minimising costs.";
+  const rows = analyse(s);
+  expect(rows.filter((i) => i.state === "Confirmed")).toHaveLength(2);
+  expect(questions(rows).map((i) => i.category)).toEqual([
+    "bookingFlow",
+    "group",
+    "transfer",
+    "savings",
+    "groupPayment",
+  ]);
+  expect(
+    rows.filter((i) => i.state !== "Missing").every((i) => valid(i, s)),
+  ).toBe(true);
+});
+test.each([
+  ["Build a tool to help beekeepers catalogue unusual hive sounds.", "journey"],
+  ["We need an app for finding lost toys soon.", "boundary"],
+  ["Create a platform to lend sporting equipment.", "exchange"],
+  ["Make a system to match volunteer tutors to students.", "matching"],
+  ["Build a greenhouse dashboard.", "data"],
+  ["Visitors can book a kiln.", "availability"],
+  ["Send alerts to drivers.", "notify"],
+  ["Allow customers to upload documents.", "files"],
+  ["Develop a website to automate meal planning.", "automation"],
+  ["Managers can approve changes.", "approval"],
+])("follow up on %s", (s, cat) =>
+  expect(questions(analyse(s)).some((i) => i.category === cat)).toBe(true),
+);
+test("avoid probes for explicitly excluded travel", () =>
+  expect(
+    questions(analyse("Build a static page. No flight bookings. No cabs.")),
+  ).toEqual([]));

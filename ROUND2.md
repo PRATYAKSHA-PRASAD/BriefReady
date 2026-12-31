@@ -22,7 +22,7 @@ The build uses a static page instead of a server framework. It uses exact source
 
 ## Test evidence and limitations
 
-58 Vitest checks passed. The same 18 Playwright cases passed in Chrome and Edge on Windows. The suite covers approval resets, editing, copy and download, inert markup, narrow layouts and missing evidence. See tests/app.spec.ts and tests/rules.test.ts.
+70 Vitest checks passed. The same 19 Playwright cases passed in Chrome and Edge on Windows. The suite covers approval resets, editing, copy and download, inert markup, narrow layouts and missing evidence. See tests/app.spec.ts and tests/rules.test.ts.
 
 Across 12 synthetic requests, confirmed drafts contained 18 of 18 labelled phrases. The expected blocker category appeared in the first two questions for 10 of 10 labelled blockers. Both clear cases produced no questions. The evaluation checks that all automatic confirmations have matching source spans and that no checklist entry appears before approval. This cannot establish that every human-approved item is supported. The examples have been reused for regression testing. No freelancer interviews or usability study are claimed.
 
